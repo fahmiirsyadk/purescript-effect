@@ -1,46 +1,206 @@
 # purescript-effect
 
-Binding PureScript ke [Effect](https://effect.website) v4 untuk compiler Iris, plus dua tool:
-generator `.d.ts` dan checker kontrak FFI. Sintaks dan type checker dari PureScript, runtime dari Effect:
-`Eff err req a` di PureScript adalah objek `Effect<A, E, R>` asli di runtime.
+PureScript bindings to [Effect](https://effect.website) 4 for the Iris compiler, accompanied by a TypeScript declaration generator and an FFI contract checker.
 
-## Isi
+## Abstract
 
-| Bagian | Isi |
+PureScript offers a sound type system, row polymorphism, and a concise syntax. Effect offers a mature runtime for typed errors, dependency injection, structured concurrency, and scheduling, together with a large TypeScript ecosystem. This package unites the two. A PureScript computation of type `Eff err req a` is, at runtime, an ordinary `Effect<A, E, R>` value. It needs no wrapper and no conversion at the language boundary. The error channel and the service requirements of a program are expressed as PureScript rows, so ordinary `do` notation accumulates them and the compiler verifies that each one is discharged. Two tools complete the integration. `ps-effect-dts` derives TypeScript declarations from the compiled PureScript modules. `ps-effect-check-ffi` proves that every foreign implementation conforms to the type that PureScript assigns to it. As a result, PureScript and TypeScript modules in a single codebase share one runtime, one set of values, and one consistent set of types.
+
+## 1. Motivation
+
+Mixed codebases usually treat the boundary between languages as a place where guarantees are lost. Values are marshalled into a common representation, types are restated by hand on the other side, and foreign functions are trusted without verification. This package removes each of these losses.
+
+1. **Shared runtime representation.** Effects, options, literal unions, and tagged unions have the same runtime form as their Effect counterparts. A value produced in PureScript can be consumed by TypeScript code unchanged, and the converse holds as well.
+2. **Derived declarations.** TypeScript types are generated from the compiler's own view of each module, so the two languages cannot drift apart.
+3. **Verified foreign functions.** Each `foreign import` is checked against its implementation by the TypeScript compiler, so a foreign declaration is a verified contract and not an assumption.
+
+## 2. Model
+
+### 2.1 The `Eff` type
+
+```purescript
+foreign import data Eff :: Row Type -> Row Type -> Type -> Type
+```
+
+`Eff err req a` describes a computation that produces a value of type `a`. It may fail with one of the errors listed in `err`, and it requires the services listed in `req`. Both rows are open in every primitive, so composing two computations yields the union of their errors and the union of their requirements. This mirrors the union types that Effect uses in TypeScript.
+
+`Eff` is an instance of `Functor`, `Apply`, `Applicative`, `Bind`, `Monad`, and `MonadEffect`.
+
+### 2.2 Typed errors
+
+Each label in the error row names the runtime `_tag` of an error, and the label's type gives the remaining fields of that error.
+
+```purescript
+type UserNotFound = { userId :: Int }
+
+findUser :: forall e r. Int -> Eff ( "UserNotFound" :: UserNotFound | e ) r User
+findUser id = fail @"UserNotFound" { userId: id }
+```
+
+`catchTag` handles a single error and removes its label from the row. `catchAll` handles every error and leaves the row empty. A program whose error row is empty therefore has no failure left unhandled.
+
+```purescript
+userName :: forall e r. Int -> Eff e r String
+userName id = map _.name (findUser id)
+  # catchTag @"UserNotFound" (\{ userId } -> pure ("unknown user " <> show userId))
+```
+
+### 2.3 Services
+
+Each label in the requirement row is the string key of an Effect `Context.Service`. `key` creates the key, `service` requests the service and adds its label to the row, and `provide` supplies a `Layer` and removes the label again.
+
+```purescript
+newtype UserRepo = UserRepo
+  { findById :: forall e r. Int -> Eff ( "UserNotFound" :: UserNotFound | e ) r User }
+
+userRepo :: Key "UserRepo" UserRepo
+userRepo = key @"UserRepo"
+
+findUser :: forall e r. Int -> Eff ( "UserNotFound" :: UserNotFound | e ) ( "UserRepo" :: UserRepo | r ) User
+findUser id = do
+  UserRepo repo <- service userRepo
+  repo.findById id
+```
+
+A service whose methods are polymorphic in their rows is declared as a `newtype`. The requirement row then holds a monotype, and the newtype is erased at runtime. The TypeScript side therefore sees the plain record of methods.
+
+### 2.4 Entry point
+
+```purescript
+runMain :: Eff () () Unit -> Effect Unit
+```
+
+`runMain` accepts only a computation whose error row and requirement row are both empty. The compiler thus rejects any program that leaves an error unhandled or a service unprovided.
+
+## 3. Modules
+
+### 3.1 `EffectTS`
+
+| Group | Functions |
 |---|---|
-| `src/EffectTS.purs` | `Eff`: Monad, error bertipe (`fail`/`catchTag`/`catchAll`), service (`key`/`service`/`provide`), `retry`, `forEachPar`, `tryPromise`, `sleep` |
-| `src/EffectTS/Option.purs` | `Option` Effect asli; logika PureScript tetap memakai `Maybe` |
-| `src/EffectTS/Schema.purs` | `Schema` Effect dari TS sebagai decoder (`decodeUnknown`) |
-| `src/EffectTS/Literal.purs` | Union string literal (`Schema.Literals`): `Literal ( light :: Unit, dark :: Unit )` = `"light" \| "dark"` |
-| `src/EffectTS/TaggedUnion.purs` | Tagged union `{ _tag, ...fields }` (`Schema.TaggedStruct`, `TaggedEnum`) |
-| `ps-effect-dts` | Menulis `index.d.ts` di samping setiap modul output Iris, dari `iris watch query` |
-| `ps-effect-check-ffi` | Memastikan implementasi setiap `foreign import` cocok dengan tipe yang diklaim PureScript |
-| `fixtures/` | Package contoh dan uji: ADT, kasus tepi generator, service, FFI dari TS |
+| Construction | `succeed`, `fail`, `die`, `log`, `sleep` |
+| Error handling | `catchTag`, `catchAll`, `orDie` |
+| Services | `Key`, `key`, `service`, `Layer`, `layerSucceed`, `provide` |
+| Scheduling | `Schedule`, `exponential`, `spaced`, `retry` |
+| Concurrency | `forEachPar` |
+| Interoperation | `Promise`, `tryPromise`, `trySync` |
+| Execution | `runMain` |
 
-## Memakai dari project lain
+- `tryPromise @tag` lifts a JavaScript promise, and `trySync @tag` lifts a synchronous effect that may throw, such as storage access or JSON parsing. Both turn a rejection or an exception into the typed error `tag`, built from the error message.
+- `sleep` uses `Effect.sleep`, so it respects `TestClock` in tests.
+- `forEachPar` runs its computations as concurrent fibers, with the semantics of `Effect.forEach` with `concurrency: "unbounded"`.
+- `orDie` turns every typed error into a defect, which leaves the error row empty.
 
-Iris membaca workspace Spago, jadi package ini ditambahkan sebagai `extraPackages`. Selama repo belum
-di-push, pakai path lokal; setelahnya, git ref:
+### 3.2 `EffectTS.Option`
+
+`Option a` is the Effect `Option` itself: `{ _tag: "Some", value }` or `{ _tag: "None" }`. PureScript logic continues to use `Maybe`, and `fromMaybe` and `toMaybe` convert at the boundary to TypeScript.
+
+### 3.3 `EffectTS.Literal`
+
+`Literal r` is a union of string literals, equivalent to `Schema.Literals`. Its runtime value is the label itself.
+
+```purescript
+type Theme = Literal ( light :: Unit, dark :: Unit )
+
+toggle :: Theme -> Theme
+toggle = caseLiteral
+  # onLiteral @"light" (\_ -> literal @"dark")
+  # onLiteral @"dark" (\_ -> literal @"light")
+```
+
+`literal @l` constructs a value. `onLiteral` and `caseLiteral` form an exhaustive eliminator, so the compiler rejects a chain that omits a label. `literalLabel` returns the label as a `String`, and the `Eq` instance compares labels.
+
+### 3.4 `EffectTS.TaggedUnion`
+
+`TaggedUnion r` is a tagged union whose runtime form is `{ _tag, ...fields }`. This is the form produced by `Schema.TaggedStruct` and `Data.TaggedEnum`, so values move freely between PureScript and TypeScript.
+
+```purescript
+type Command = TaggedUnion ( "AdjustBy" :: { delta :: Int }, "SelectAt" :: { percent :: Int } )
+
+describe :: Command -> String
+describe = case_
+  # on @"AdjustBy" (\{ delta } -> "adjust " <> show delta)
+  # on @"SelectAt" (\{ percent } -> "select " <> show percent)
+```
+
+`tagged @tag` constructs a variant, and `on` and `case_` form an exhaustive eliminator. A variant without fields carries the empty record `{}`.
+
+### 3.5 `EffectTS.Schema`
+
+`Schema a` is an Effect schema defined in TypeScript and imported into PureScript through the FFI. `decodeUnknown` validates external data, such as JSON or stored values, inside `Eff`. On failure it produces Effect's own `SchemaError`.
+
+```purescript
+foreign import profileSchema :: Schema { followers :: Number }
+
+loadProfile :: Foreign -> Eff ( "SchemaError" :: { message :: String } ) () { followers :: Number }
+loadProfile = decodeUnknown profileSchema
+```
+
+## 4. Declaration generation
+
+`ps-effect-dts` writes an `index.d.ts` next to each `index.js` that Iris emits for a workspace module. It obtains export signatures from `iris watch query`, reads type synonyms and newtypes from the module source, and resolves each type name through the module's imports. A library module referenced by a project module receives a declaration file that contains only the referenced types.
+
+| PureScript | TypeScript |
+|---|---|
+| `Eff ("A" :: F \| e) ("S" :: Svc \| r) a` | `Effect<A, Tagged<"A", F> \| E, ServiceId<"S"> \| R>` |
+| `Key "S" Svc`, `Layer "S" Svc` | `Context.Service<ServiceId<"S">, Svc>`, `Layer.Layer<ServiceId<"S">>` |
+| `Option a` | `Option<A>` |
+| `Literal ( a :: Unit, b :: Unit )` | `"a" \| "b"` |
+| `TaggedUnion ( "A" :: F, "B" :: G )` | `Tagged<"A", F> \| Tagged<"B", G>` |
+| `Schema a` | `Schema.Decoder<A>` |
+| `Foreign` | `unknown` |
+| `Nullable a` | `A \| null` |
+| `NonEmptyArray a` | `readonly [A, ...A[]]` |
+| `Array a` | `ReadonlyArray<A>` |
+| `{ a :: T }` | `{ readonly a: T }` |
+| `a -> b -> c` | `(arg: A) => (arg: B) => C` |
+| `Fn2 a b c` | `(arg0: A, arg1: B) => C` |
+| `Effect a` | `() => A` |
+| `newtype N = N T` | `T` |
+| `data D = C1 T \| C2` | `{ readonly tag: "C1"; readonly _1: T } \| "C2"` |
+| `foreign import data F :: Type -> Type` | a branded interface, invariant in its parameter |
+
+Curried PureScript functions remain curried in TypeScript, which matches their runtime form. A TypeScript implementation of a two-argument service method is accordingly written as `(a) => (b) => …`.
+
+## 5. FFI contract verification
+
+`ps-effect-check-ffi` verifies each exported `foreign import` against its implementation. For every module with foreign imports, it writes a contract file that assigns each implementation to the type declared in the generated `index.d.ts`. It then compiles all contracts in one `tsc` invocation and reports each diagnostic under the name of the foreign import that caused it. An implementation typed `any` is rejected explicitly, so a missing or untyped export cannot pass unnoticed.
+
+The checker gives the strongest guarantee when a JavaScript FFI file re-exports a TypeScript implementation:
+
+```javascript
+export { sendEmail } from "../../ts/mailer.ts";
+```
+
+```typescript
+export const sendEmail = (to: string) => (body: string): Effect.Effect<void, SmtpError> => mailer.send(to, body)
+```
+
+The FFI file must resolve this path both from its source directory and from `output/<Module>/`, so the source directory should sit at the same depth as the output directory. The process exits with a non-zero status if any implementation does not conform, which makes the checker suitable as a build gate.
+
+## 6. Installation
+
+Iris resolves packages through a Spago workspace, so the PureScript library is added as an extra package:
 
 ```yaml
-# spago.yaml project
 package:
   dependencies:
     - effect-ts
 workspace:
   extraPackages:
     effect-ts:
-      path: ../purescript-effect
-      # atau:
-      # git: https://github.com/<owner>/purescript-effect.git
-      # ref: v0.1.0
+      git: https://github.com/fahmiirsyadk/purescript-effect.git
+      ref: main
 ```
 
-Tooling-nya dari npm (atau `file:` / git dependency), dengan `effect` sebagai peer dependency:
+The tools are installed from npm with `effect` as a peer dependency. Iris calls `spago` to resolve packages, so `spago` must also be available, for example as a development dependency.
 
 ```json
 {
-  "devDependencies": { "purescript-effect": "file:../purescript-effect" },
+  "devDependencies": {
+    "purescript-effect": "github:fahmiirsyadk/purescript-effect",
+    "spago": "^1.0.5"
+  },
   "scripts": {
     "ps:build": "cd ps && iris build && ps-effect-dts output",
     "ps:check-ffi": "cd ps && ps-effect-check-ffi output"
@@ -48,44 +208,34 @@ Tooling-nya dari npm (atau `file:` / git dependency), dengan `effect` sebagai pe
 }
 ```
 
-Iris memanggil `spago` untuk me-resolve package, jadi `spago` harus ada di `PATH` (mis. sebagai devDependency).
+During local development, `path:` in `spago.yaml` and a `file:` dependency in `package.json` can replace the git references.
 
-## Aturan konvensi
+## 7. Conventions
 
-- Label row error = nilai `_tag` di runtime: `("UserNotFound" :: { userId :: Int } | e)`.
-- Label row requirement = key string `Context.Service`: `key @"UserRepo"` ↔ `Context.Service(...)("UserRepo")`.
-- Service yang method-nya polimorfik dibungkus `newtype`, karena `Row.Cons` tidak menerima tipe rank-N.
-- Fungsi PureScript di-curry, dan `.d.ts` hasil generator mencerminkan hal itu: implementasi service di TS
-  untuk method dua argumen ditulis `(a) => (b) => …`.
-- `runMain` hanya menerima `Eff () () Unit`. Program yang lupa `provide` atau lupa menangani error ditolak compiler.
-- File FFI boleh me-re-export dari file `.ts`. Path-nya harus benar dari folder source maupun dari
-  `output/<Modul>/` (keduanya dua level di bawah root workspace), dan checker lalu memeriksa tipenya penuh.
+1. An error label equals the runtime `_tag`: `( "UserNotFound" :: { userId :: Int } | e )` corresponds to `{ _tag: "UserNotFound", userId }`.
+2. A requirement label equals the service key: `key @"UserRepo"` corresponds to `Context.Service(...)("UserRepo")`.
+3. A service with row-polymorphic methods is declared as a `newtype`.
+4. Foreign implementations are written in TypeScript and re-exported from the JavaScript FFI file, so that `ps-effect-check-ffi` verifies them in full.
+5. PureScript logic uses `Maybe`. `Option`, `Literal`, and `TaggedUnion` appear where values cross into TypeScript.
 
-## Pemetaan generator (PS → TS)
-
-| PureScript | TypeScript |
-|---|---|
-| `Eff ("A" :: F \| e) ("S" :: Svc \| r) a` | `Effect<A, Tagged<"A", F> \| E, ServiceId<"S"> \| R>` |
-| `Key "S" Svc` / `Layer "S" Svc` | `Context.Service<ServiceId<"S">, Svc>` / `Layer.Layer<ServiceId<"S">>` |
-| `Option a`, `Literal r`, `TaggedUnion r` | `Option<A>`, union literal, union `Tagged<…>` |
-| `Schema a` (`EffectTS.Schema`) | `Schema.Decoder<A>` |
-| `Foreign` (`foreign`), `Nullable a` (`nullable`) | `unknown`, `A \| null` |
-| `NonEmptyArray a` | `readonly [A, ...A[]]` |
-| `a -> b -> c` | `(arg: A) => (arg: B) => C` (curried, sesuai runtime) |
-| `{ a :: T }`, `Array a` | `{ readonly a: T }`, `ReadonlyArray<A>` |
-| `Effect a` | `() => A` |
-| ADT | discriminated union sesuai runtime Iris (`{ tag, _1, … }`, nullary = string) |
-
-## Jebakan semantik `Number` di Iris
-
-- Tulis perbandingan dengan `<` / `<=`. Iris mengompilasi `a > b` menjadi `!(a <= b)`, yang true untuk NaN.
-- `mod` pada `Number` selalu 0. Pakai `%` dari `Data.Number`.
-- `show 120.0` adalah `"120.0"`. Untuk `String(n)` JS pakai `Data.Number.Format.toString`.
-- `min`/`max` dari Prelude tidak meneruskan NaN; `Data.Number.min`/`max` meneruskan.
-
-## Pengembangan
+## 8. Development
 
 ```bash
-npm install   # juga membangun tool ke dist/ (prepare)
-npm test      # build fixture -> .d.ts -> cek FFI -> tsc -> uji runtime
+npm install
 ```
+
+```bash
+npm test
+```
+
+`npm install` builds the tools into `dist/`. `npm test` runs the complete pipeline over the fixtures in `fixtures/` in this order:
+
+1. compilation with Iris;
+2. declaration generation;
+3. FFI contract verification;
+4. type checking of the TypeScript consumers, including assertions that ill-typed uses are rejected;
+5. runtime tests in both directions across the language boundary.
+
+## License
+
+MIT
