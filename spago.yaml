@@ -3,8 +3,9 @@ package:
   description: PureScript bindings to Effect (effect v4), compiled with Iris
   dependencies:
     - effect
-    - prelude
+    - foreign
     - maybe
+    - prelude
 workspace:
   packageSet:
     registry: 82.0.1

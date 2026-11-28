@@ -33,6 +33,12 @@ export const tryPromiseImpl = (tag) => (mkFields) => (mkPromise) =>
     catch: (e) => ({ ...mkFields(e instanceof Error ? e.message : String(e)), _tag: tag }),
   });
 
+export const trySyncImpl = (tag) => (mkFields) => (thunk) =>
+  Effect.try({
+    try: () => thunk(),
+    catch: (e) => ({ ...mkFields(e instanceof Error ? e.message : String(e)), _tag: tag }),
+  });
+
 export const sleep = (ms) => Effect.sleep(`${ms} millis`);
 export const log = (msg) => Effect.log(msg);
 export const forEachPar = (xs) => (f) => Effect.forEach(xs, f, { concurrency: "unbounded" });

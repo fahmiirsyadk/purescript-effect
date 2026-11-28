@@ -344,6 +344,10 @@ function toTS(t: Ty, ctx: Ctx): string {
         case `${BINDING}.Promise`: return `globalThis.Promise<${a(0)}>`
         case `${BINDING}.Schedule`: return `$Schedule.Schedule<any>`
         case `${BINDING}.Option.Option`: return `$Option.Option<${a(0)}>`
+        case `${BINDING}.Schema.Schema`: return `$Schema.Decoder<${a(0)}>`
+        // `foreign`: nilai JS apa saja; `nullable`: `null` di runtime untuk yang kosong
+        case "Foreign.Foreign": return "unknown"
+        case "Data.Nullable.Nullable": return `${a(0)} | null`
         case "Data.Array.NonEmpty.Internal.NonEmptyArray": {
           // runtime plain array dengan minimal satu elemen: `readonly [A, ...A[]]` (= Array.NonEmptyReadonlyArray)
           const t = a(0)
@@ -444,7 +448,7 @@ function header(module: string, partial: boolean) {
   return [
     `// Dibuat otomatis oleh ps-effect-dts dari \`iris watch query\`. Jangan diedit.`,
     ...(partial ? [`// Parsial: hanya tipe dari modul ini yang dirujuk modul proyek.`] : []),
-    `import type { Context as $Context, Effect as $Effect, Layer as $Layer, Option as $Option, Schedule as $Schedule } from "effect"`,
+    `import type { Context as $Context, Effect as $Effect, Layer as $Layer, Option as $Option, Schedule as $Schedule, Schema as $Schema } from "effect"`,
     "",
     ...(module === BINDING ? HELPERS : []),
   ]

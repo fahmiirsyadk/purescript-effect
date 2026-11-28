@@ -10,6 +10,7 @@ generator `.d.ts` dan checker kontrak FFI. Sintaks dan type checker dari PureScr
 |---|---|
 | `src/EffectTS.purs` | `Eff`: Monad, error bertipe (`fail`/`catchTag`/`catchAll`), service (`key`/`service`/`provide`), `retry`, `forEachPar`, `tryPromise`, `sleep` |
 | `src/EffectTS/Option.purs` | `Option` Effect asli; logika PureScript tetap memakai `Maybe` |
+| `src/EffectTS/Schema.purs` | `Schema` Effect dari TS sebagai decoder (`decodeUnknown`) |
 | `src/EffectTS/Literal.purs` | Union string literal (`Schema.Literals`): `Literal ( light :: Unit, dark :: Unit )` = `"light" \| "dark"` |
 | `src/EffectTS/TaggedUnion.purs` | Tagged union `{ _tag, ...fields }` (`Schema.TaggedStruct`, `TaggedEnum`) |
 | `ps-effect-dts` | Menulis `index.d.ts` di samping setiap modul output Iris, dari `iris watch query` |
@@ -67,6 +68,8 @@ Iris memanggil `spago` untuk me-resolve package, jadi `spago` harus ada di `PATH
 | `Eff ("A" :: F \| e) ("S" :: Svc \| r) a` | `Effect<A, Tagged<"A", F> \| E, ServiceId<"S"> \| R>` |
 | `Key "S" Svc` / `Layer "S" Svc` | `Context.Service<ServiceId<"S">, Svc>` / `Layer.Layer<ServiceId<"S">>` |
 | `Option a`, `Literal r`, `TaggedUnion r` | `Option<A>`, union literal, union `Tagged<…>` |
+| `Schema a` (`EffectTS.Schema`) | `Schema.Decoder<A>` |
+| `Foreign` (`foreign`), `Nullable a` (`nullable`) | `unknown`, `A \| null` |
 | `NonEmptyArray a` | `readonly [A, ...A[]]` |
 | `a -> b -> c` | `(arg: A) => (arg: B) => C` (curried, sesuai runtime) |
 | `{ a :: T }`, `Array a` | `{ readonly a: T }`, `ReadonlyArray<A>` |

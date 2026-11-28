@@ -6,6 +6,8 @@ package:
     - effect
     - effect-ts
     - foldable-traversable
+    - foreign
     - maybe
+    - nullable
     - prelude
     - refs

@@ -26,6 +26,7 @@ module EffectTS
   , retry
   , Promise
   , tryPromise
+  , trySync
   , sleep
   , log
   , forEachPar
@@ -168,6 +169,21 @@ tryPromise
   -> Eff e r a
 tryPromise = tryPromiseImpl (reflectSymbol (Proxy :: Proxy tag))
 
+foreign import trySyncImpl
+  :: forall fields e r a. String -> (String -> Record fields) -> Effect a -> Eff e r a
+
+-- | Jalankan `Effect` yang bisa melempar (`localStorage`, `JSON.parse`, dsb.); exception
+-- | diubah menjadi error bertipe `tag`, seperti `Effect.try`.
+trySync
+  :: forall @tag fields e' e r a
+   . IsSymbol tag
+  => Row.Cons tag (Record fields) e' e
+  => (String -> Record fields)
+  -> Effect a
+  -> Eff e r a
+trySync = trySyncImpl (reflectSymbol (Proxy :: Proxy tag))
+
+-- | Tunda selama sekian milidetik (`Effect.sleep`, jadi ikut `TestClock` di test).
 foreign import sleep :: forall e r. Number -> Eff e r Unit
 foreign import log :: forall e r. String -> Eff e r Unit
 
