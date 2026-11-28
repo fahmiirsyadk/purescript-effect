@@ -125,18 +125,32 @@ describe = case_
   # on @"SelectAt" (\{ percent } -> "select " <> show percent)
 ```
 
-`tagged @tag` constructs a variant, and `on` and `case_` form an exhaustive eliminator. A variant without fields carries the empty record `{}`.
+`tagged @tag` constructs a variant, and `on` and `case_` form an exhaustive eliminator. A variant without fields carries the empty record `{}`. `expand` widens a union to a row that contains it, without changing the value.
 
 ### 3.5 `EffectTS.Schema`
 
-`Schema a` is an Effect schema defined in TypeScript and imported into PureScript through the FFI. `decodeUnknown` validates external data, such as JSON or stored values, inside `Eff`. On failure it produces Effect's own `SchemaError`.
+`Schema a` is an Effect schema. It is either defined in TypeScript and imported through the FFI, or built in PureScript from the constructors of this module, which produce the same runtime schemas as their TypeScript namesakes. `decodeUnknown` validates external data, such as JSON or stored values, inside `Eff`. On failure it produces Effect's own `SchemaError`. `equivalence` compares two values structurally.
 
 ```purescript
-foreign import profileSchema :: Schema { followers :: Number }
+type Shape = TaggedUnion ( "Circle" :: { radius :: Number }, "Square" :: {} )
 
-loadProfile :: Foreign -> Eff ( "SchemaError" :: { message :: String } ) () { followers :: Number }
+profileSchema :: Schema { followers :: Number, tone :: Literal ( calm :: Unit, loud :: Unit ) }
+profileSchema = struct { followers: number, tone: literals @( calm :: Unit, loud :: Unit ) }
+
+shapeSchema :: Schema Shape
+shapeSchema = taggedUnion { "Circle": { radius: number }, "Square": {} }
+
+loadProfile :: Foreign -> Eff ( "SchemaError" :: { message :: String } ) () { followers :: Number, tone :: Literal ( calm :: Unit, loud :: Unit ) }
 loadProfile = decodeUnknown profileSchema
 ```
+
+| Constructor | Effect schema |
+|---|---|
+| `string`, `number`, `int`, `boolean` | `Schema.String`, `Schema.Number`, `Schema.Int`, `Schema.Boolean` |
+| `array`, `option`, `optionFromNullOr`, `nullOr` | `Schema.Array`, `Schema.Option`, `Schema.OptionFromNullOr`, `Schema.NullOr` |
+| `struct` | `Schema.Struct` over a record of schemas |
+| `literals @r` | `Schema.Literals` over the labels of `r` |
+| `taggedUnion` | `Schema.TaggedUnion` over a record of field records |
 
 ### 3.6 `EffectTS.Scope`
 
@@ -157,7 +171,7 @@ withSocket url = acquireRelease (open url) close
 
 ### 3.7 `EffectTS.Stream`
 
-`Stream err req a` is an Effect `Stream`. `callback` builds a stream from a JavaScript event source: the registration emits values through the supplied function and adds its cleanup to the stream's scope. `take` bounds a stream, and `runCollect` gathers its elements into an `Array`.
+`Stream err req a` is an Effect `Stream`. `callback` builds a stream from a JavaScript event source: the registration emits values through the supplied function and adds its cleanup to the stream's scope. `tick` emits on a fixed interval, `take` and `drop` bound a stream, `map` (through the `Functor` instance) transforms its elements, and `runCollect` gathers them into an `Array`.
 
 ## 4. Declaration generation
 
@@ -172,10 +186,10 @@ withSocket url = acquireRelease (open url) close
 | `Option a` | `Option<A>` |
 | `Literal ( a :: Unit, b :: Unit )` | `"a" \| "b"` |
 | `TaggedUnion ( "A" :: F, "B" :: G )` | `Tagged<"A", F> \| Tagged<"B", G>` |
-| `Schema a` | `Schema.Decoder<A>` |
+| `Schema a` | `Schema.Codec<A, unknown>` |
 | `Foreign` | `unknown` |
 | `Unit`, `Void` | `void`, `never` |
-| `Nullable a` | `A \| null` |
+| `Nullable a` | `A \| null`, parenthesised when `A` is a function |
 | `NonEmptyArray a` | `readonly [A, ...A[]]` |
 | `Array a` | `ReadonlyArray<A>` |
 | `{ a :: T }` | `{ readonly a: T }` |
