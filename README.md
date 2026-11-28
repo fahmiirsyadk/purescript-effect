@@ -185,6 +185,17 @@ withSocket url = acquireRelease (open url) close
 | `data D = C1 T \| C2` | `{ readonly tag: "C1"; readonly _1: T } \| "C2"` |
 | `foreign import data F :: Type -> Type` | a branded interface, invariant in its parameter |
 
+A foreign data type may also stand for an existing TypeScript type, such as a DOM interface. The option `--types` names a JSON file that maps qualified PureScript names to TypeScript type expressions:
+
+```json
+{
+  "App.Dom.Canvas": "HTMLCanvasElement",
+  "App.Dom.Bytes": "Uint8Array"
+}
+```
+
+A mapped type is declared as an alias of its TypeScript counterpart, so foreign implementations receive the real interface and `ps-effect-check-ffi` verifies them against it.
+
 Curried PureScript functions remain curried in TypeScript, which matches their runtime form. A TypeScript implementation of a two-argument service method is accordingly written as `(a) => (b) => …`.
 
 ## 5. FFI contract verification

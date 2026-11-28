@@ -5,7 +5,11 @@ import { join, resolve } from "node:path"
 import { parseType, splitSignature, type Row, type Ty } from "./ps-type.ts"
 
 const IRIS = process.env.IRIS ?? "iris"
-const outDir = process.argv[2] ?? "output"
+const cli = process.argv.slice(2)
+const typesFlag = cli.indexOf("--types")
+const typesFile = typesFlag < 0 ? null : cli[typesFlag + 1]
+const outDir = cli.filter((_, i) => typesFlag < 0 || (i !== typesFlag && i !== typesFlag + 1))[0] ?? "output"
+const foreignTypes: Record<string, string> = typesFile ? JSON.parse(readFileSync(typesFile, "utf8")) : {}
 const BINDING = "EffectTS"
 
 function query(...args: string[]): { ok: true; value: any } | { ok: false; code: number; message: string } {
@@ -364,6 +368,8 @@ function emitType(module: string, name: string): string[] {
   if (d.kind === "foreign") {
     if (module === BINDING || module.startsWith(`${BINDING}.`)) return [`// ${name}: foreign data with a dedicated mapping`]
     const ps = Array.from({ length: d.arity }, (_, i) => `T${i}`)
+    const mapped = foreignTypes[`${module}.${name}`]
+    if (mapped !== undefined) return [`export type ${name}${ps.length ? `<${ps.join(", ")}>` : ""} = ${mapped}`]
     const brand = ps.length ? `(_: [${ps.join(", ")}]) => [${ps.join(", ")}]` : "never"
     return [`/** foreign data ${module}.${name}: opaque */`, `export interface ${name}${ps.length ? `<${ps.join(", ")}>` : ""} { readonly "~ps-foreign/${module}.${name}": ${brand} }`]
   }
