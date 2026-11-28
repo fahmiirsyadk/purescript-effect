@@ -3,6 +3,7 @@ import {
   childScopes,
   countedForever,
   firstOf,
+  joinWords,
   lifecycle,
   newEvents,
   numbers,
@@ -51,3 +52,5 @@ const tapEvents = newEvents()
 assert((await Effect.runPromise(recoveredTag(tapEvents))) === "recovered Broken" && same(readEvents(tapEvents)(), ["saw Broken"]), "tapError observes the tag before catchAll")
 
 assert(syncValue() === 42, "runSync runs an Eff synchronously")
+
+assert(joinWords("left")("right") === "left right", "an exported operator leaves its function in the declarations")

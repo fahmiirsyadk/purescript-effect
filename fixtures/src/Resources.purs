@@ -12,6 +12,8 @@ module Resources
   , numbers
   , recoveredTag
   , syncValue
+  , joinWords
+  , (<+>)
   ) where
 
 import Prelude
@@ -86,3 +88,8 @@ recoveredTag events =
 
 syncValue :: Effect Int
 syncValue = runSync (pure 41 <#> (_ + 1))
+
+joinWords :: String -> String -> String
+joinWords left right = left <> " " <> right
+
+infixr 5 joinWords as <+>

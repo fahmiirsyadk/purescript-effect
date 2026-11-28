@@ -426,6 +426,7 @@ function emitUserModule(module: string): string {
   for (const e of exps) if (/^[A-Z]/.test(e.name) && isKind(e.type)) lines.push(...emitType(module, e.name))
   for (const e of exps) {
     if (isKind(e.type) && /^[A-Z]/.test(e.name)) continue
+    if (!/^[A-Za-z_$][\w$]*$/.test(e.name)) continue
     if (e.doc) lines.push(`/** ${e.doc.replace(/\*\//g, "*\\/").replace(/\n/g, "\n * ")} */`)
     try {
       lines.push(`export declare const ${e.name}: ${toTS(parseType(e.type), newCtx(module, module))}`)
