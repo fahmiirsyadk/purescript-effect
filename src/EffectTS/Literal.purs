@@ -14,8 +14,10 @@ module EffectTS.Literal
   , literal
   , onLiteral
   , caseLiteral
+  , literalLabel
   ) where
 
+import Data.Eq (class Eq)
 import Data.Symbol (class IsSymbol, reflectSymbol)
 import Data.Unit (Unit)
 import Prim.Row as Row
@@ -50,3 +52,12 @@ onLiteral = onLiteralImpl (reflectSymbol (Proxy :: Proxy l))
 -- | cocok dengan tipenya (dilempar sebagai pengaman bila data luar membawa string asing).
 caseLiteral :: forall a. Literal () -> a
 caseLiteral = caseLiteralImpl
+
+-- | Label nilai sebagai `String` (di runtime nilainya memang string itu).
+foreign import literalLabel :: forall r. Literal r -> String
+
+foreign import eqLiteralImpl :: forall r. Literal r -> Literal r -> Boolean
+
+-- | Sama bila labelnya sama (`===` di JS).
+instance Eq (Literal r) where
+  eq = eqLiteralImpl
