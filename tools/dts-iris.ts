@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// ps-effect-dts: membuat `index.d.ts` di samping setiap `<output>/<Modul>/index.js` hasil Iris.
-//
-// Sumber tipe:
-//   - `iris watch query module <M> --json`: signature setiap ekspor, termasuk constructor ADT
-//   - `iris watch query definition type <M>.<X>`: lokasi deklarasi tipe, lalu isi `type`/`newtype`
-//     dibaca dari source (query hanya memberi kind-nya)
-//   - import di source: untuk me-resolve nama tipe yang dicetak tanpa qualifier
-//
-// ADT dipetakan ke discriminated union sesuai runtime Iris:
-//   data Shape = Circle Number | Empty   ->   type Shape = { readonly tag: "Circle"; readonly _1: number } | "Empty"
-//
-// Pemakaian: ps-effect-dts [outputDir=output]   (IRIS=/path/ke/iris bila iris tidak ada di PATH)
-// Bila belum ada `iris watch` untuk outputDir, skrip menjalankannya sendiri lalu menghentikannya.
-
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -22,12 +8,9 @@ const IRIS = process.env.IRIS ?? "iris"
 const outDir = process.argv[2] ?? "output"
 const BINDING = "EffectTS"
 
-// ---------------------------------------------------------------------------
-// Klien `iris watch query`
-
 function query(...args: string[]): { ok: true; value: any } | { ok: false; code: number; message: string } {
   const r = spawnSync(IRIS, ["watch", "query", "-o", outDir, "--json", ...args], { encoding: "utf8" })
-  if (r.status === 4) return { ok: false, code: 4, message: "tidak ada watcher" }
+  if (r.status === 4) return { ok: false, code: 4, message: "no watcher is running" }
   try {
     const j = JSON.parse(r.stdout)
     return j.kind === "result" ? { ok: true, value: j.value } : { ok: false, code: r.status ?? 1, message: j.message }
@@ -44,11 +27,8 @@ async function ensureWatcher(): Promise<(() => void) | null> {
     if (query("wait").ok) return () => child.kill()
   }
   child.kill()
-  throw new Error("iris watch tidak siap dalam 60 detik")
+  throw new Error("iris watch did not become ready within 60 seconds")
 }
-
-// ---------------------------------------------------------------------------
-// Source: header modul, import, deklarasi tipe
 
 const fileText = new Map<string, string>()
 const read = (path: string) => {
@@ -58,14 +38,13 @@ const read = (path: string) => {
 const moduleOfFile = (path: string) => read(path).match(/^module\s+([\w.]+)/m)?.[1] ?? null
 
 type Import = { module: string; names: string[] | null; hiding: boolean; alias?: string }
-const moduleSource = new Map<string, string>() // modul -> path source
+const moduleSource = new Map<string, string>()
 
 function imports(module: string): Import[] {
   const path = moduleSource.get(module)
   if (!path) return []
   const src = read(path).replace(/--[^\n]*/g, "")
   const out: Import[] = []
-  // satu deklarasi import = baris `import` + baris lanjutan yang berindentasi
   for (const m of src.matchAll(/^import\s+([\w.]+)([^\n]*(?:\n[ \t]+[^\n]*)*)/gm)) {
     const rest = m[2].replace(/\s+/g, " ")
     const alias = rest.match(/\)?\s*as\s+([\w.]+)\s*$/)?.[1]
@@ -83,7 +62,6 @@ type TypeDecl =
   | { kind: "newtype" | "data"; params: string[]; module: string }
   | { kind: "foreign"; arity: number; module: string }
 
-/** Baca deklarasi tipe dari source pada lokasi `definition`. */
 function readTypeDecl(module: string, name: string): TypeDecl | null {
   const def = query("definition", "type", `${module}.${name}`)
   if (!def.ok) return null
@@ -109,14 +87,10 @@ function readTypeDecl(module: string, name: string): TypeDecl | null {
   return { kind: head as "newtype" | "data", params, module: defModule }
 }
 
-// ---------------------------------------------------------------------------
-// Resolusi nama tipe
-
 const PRIM_TYPES = new Set(["Int", "Number", "String", "Char", "Boolean", "Array", "Record", "Function", "Type", "Row", "Symbol", "Constraint"])
 const resolved = new Map<string, string | null>()
 const warnings = new Set<string>()
 
-/** Nama tipe mentah (mis. `Ref`, `Row.Cons`) di dalam `module` -> nama kanonik `Modul.Nama`. */
 function resolveName(module: string, raw: string): string | null {
   const key = `${module}|${raw}`
   if (resolved.has(key)) return resolved.get(key)!
@@ -128,10 +102,9 @@ function resolveName(module: string, raw: string): string | null {
   let candidates: string[]
   if (qual) {
     candidates = imps.filter((i) => i.alias === qual).map((i) => i.module)
-    if (candidates.length === 0) candidates = [qual] // sudah qualified penuh
+    if (candidates.length === 0) candidates = [qual]
   } else {
     const explicit = imps.filter((i) => i.names && !i.hiding && i.names.includes(name)).map((i) => i.module)
-    // Iris mencetak nama tanpa qualifier walau di-import qualified (`Ref` dari `import Effect.Ref as Ref`)
     const open = imps.filter((i) => !explicit.includes(i.module)).map((i) => i.module)
     candidates = [...explicit, module, ...(PRIM_TYPES.has(name) ? ["Prim"] : []), ...open, "Prim"]
   }
@@ -147,13 +120,10 @@ function resolveName(module: string, raw: string): string | null {
       break
     }
   }
-  if (!result) warnings.add(`nama tipe tidak ter-resolve: ${raw} (di ${module})`)
+  if (!result) warnings.add(`unresolved type name: ${raw} (in ${module})`)
   resolved.set(key, result)
   return result
 }
-
-// ---------------------------------------------------------------------------
-// Data per modul: signature ekspor & constructor ADT
 
 const moduleExports = new Map<string, { name: string; type: string; doc: string | null }[]>()
 function exportsOf(module: string) {
@@ -169,7 +139,6 @@ function exportsOf(module: string) {
   return moduleExports.get(module)!
 }
 
-/** Hasil akhir tipe fungsi: `a -> b -> T x` -> `T x`, beserta jumlah argumen. */
 function resultOf(t: Ty): { res: Ty; arity: number } {
   let arity = 0
   for (;;) {
@@ -199,12 +168,9 @@ function constructorsOf(module: string, typeName: string): Ctor[] {
   return out
 }
 
-// ---------------------------------------------------------------------------
-// Pemetaan Ty -> TypeScript
-
 type Ctx = {
-  module: string // modul tempat tipe ditulis (untuk resolusi nama)
-  emitIn: string // modul .d.ts yang sedang ditulis (untuk import relatif)
+  module: string
+  emitIn: string
   vars: Map<string, string>
   used: Set<string>
   rowUsed: Set<string>
@@ -219,7 +185,7 @@ const union = (xs: string[]) => (xs.length ? xs.join(" | ") : "never")
 const ref = (ctx: Ctx, module: string, name: string) =>
   module === ctx.emitIn ? name : `import("../${module}/index.js").${name}`
 
-const needed = new Map<string, Set<string>>() // modul -> tipe yang perlu di-emit
+const needed = new Map<string, Set<string>>()
 const need = (module: string, name: string) => {
   if (!needed.has(module)) needed.set(module, new Set())
   needed.get(module)!.add(name)
@@ -246,7 +212,6 @@ function substitute(t: Ty, s: Map<string, Ty>): Ty {
   }
 }
 
-/** Ratakan row; sinonim row (`RepoErrors e`) diekspansi di tempat. Mengembalikan field + modul asal tiap field. */
 function flattenRow(t: Ty, module: string): { fields: [string, Ty, string][]; tail?: string } {
   if (t.k === "row") {
     const rest = t.row.tail ? flattenRow(t.row.tail, module) : { fields: [] }
@@ -262,7 +227,7 @@ function flattenRow(t: Ty, module: string): { fields: [string, Ty, string][]; ta
       return flattenRow(substitute(d.body, new Map(d.params.map((p, i) => [p, args[i]]))), d.module)
     }
   }
-  warnings.add(`row tidak dikenal di ${module}`)
+  warnings.add(`unrecognized row in ${module}`)
   return { fields: [] }
 }
 
@@ -298,7 +263,6 @@ function toTS(t: Ty, ctx: Ctx): string {
       ]
       if (!gens.length) return out
       if (out.startsWith("(")) return `<${gens.join(", ")}>${out}`
-      // nilai non-fungsi (mis. `Nothing :: forall a. Maybe a`): kovarian, isi never
       const names = own.map(tsVar).join("|")
       return out.replace(new RegExp(`\\s*\\|\\s*\\b(${names})\\b`, "g"), "").replace(new RegExp(`\\b(${names})\\b`, "g"), "never")
     }
@@ -345,27 +309,22 @@ function toTS(t: Ty, ctx: Ctx): string {
         case `${BINDING}.Schedule`: return `$Schedule.Schedule<any>`
         case `${BINDING}.Option.Option`: return `$Option.Option<${a(0)}>`
         case `${BINDING}.Schema.Schema`: return `$Schema.Decoder<${a(0)}>`
-        // `foreign`: nilai JS apa saja; `nullable`: `null` di runtime untuk yang kosong
         case "Foreign.Foreign": return "unknown"
         case "Data.Nullable.Nullable": return `${a(0)} | null`
         case "Data.Array.NonEmpty.Internal.NonEmptyArray": {
-          // runtime plain array dengan minimal satu elemen: `readonly [A, ...A[]]` (= Array.NonEmptyReadonlyArray)
           const t = a(0)
           return `readonly [${t}, ...${/^[\w.]+$/.test(t) ? `${t}[]` : `Array<${t}>`}]`
         }
         case `${BINDING}.Literal.Literal`: {
-          // runtime string label itu sendiri: Literal ( light :: Unit, dark :: Unit ) -> "light" | "dark"
           const r = flattenRow(args[0], ctx.module)
           return union(r.fields.map(([l]) => JSON.stringify(l)))
         }
         case `${BINDING}.TaggedUnion.TaggedUnion`: {
-          // runtime `{ _tag, ...fields }` = bentuk Schema.TaggedStruct dan TaggedEnum Effect
           const tg = ref(ctx, BINDING, "Tagged")
           const r = flattenRow(args[0], ctx.module)
           return union(r.fields.map(([l, f, m]) => `${tg}<${JSON.stringify(l)}, ${toTS(f, { ...ctx, module: m })}>`))
         }
       }
-      // Data.Function.Uncurried.FnN: fungsi JS multi-argumen biasa di runtime
       const fnN = q.match(/^Data\.Function\.Uncurried\.Fn(\d+)$/)
       if (fnN) {
         const n = Number(fnN[1])
@@ -376,7 +335,6 @@ function toTS(t: Ty, ctx: Ctx): string {
       const mod = q.slice(0, i), name = q.slice(i + 1)
       const d = declOf(q)
       if (d?.kind === "synonym") {
-        // sinonim row tidak punya padanan TS; sinonim biasa direferensikan by name
         if (d.body.k === "row") return "never"
         need(mod, name)
         return ref(ctx, mod, name) + (args.length ? `<${args.map((_, k) => a(k)).join(", ")}>` : "")
@@ -385,14 +343,11 @@ function toTS(t: Ty, ctx: Ctx): string {
         need(mod, name)
         return ref(ctx, mod, name) + (args.length ? `<${args.map((_, k) => a(k)).join(", ")}>` : "")
       }
-      warnings.add(`deklarasi tipe tidak ditemukan: ${q}`)
+      warnings.add(`type declaration not found: ${q}`)
       return `unknown /* ${q} */`
     }
   }
 }
-
-// ---------------------------------------------------------------------------
-// Emit
 
 const newCtx = (module: string, emitIn: string, params: string[] = []): Ctx => ({
   module, emitIn, vars: new Map(params.map((p) => [p, tsVar(p)])), used: new Set(), rowUsed: new Set(),
@@ -401,16 +356,15 @@ const gen = (ps: string[]) => (ps.length ? `<${ps.map(tsVar).join(", ")}>` : "")
 
 function emitType(module: string, name: string): string[] {
   const d = declOf(`${module}.${name}`)
-  if (!d) return [`// ${name}: deklarasi tidak ditemukan`]
+  if (!d) return [`// ${name}: declaration not found`]
   if (d.kind === "foreign") {
-    if (module === BINDING || module.startsWith(`${BINDING}.`)) return [`// ${name}: foreign data, dipetakan khusus`]
+    if (module === BINDING || module.startsWith(`${BINDING}.`)) return [`// ${name}: foreign data with a dedicated mapping`]
     const ps = Array.from({ length: d.arity }, (_, i) => `T${i}`)
-    // brand invariant terhadap parameter: Ref<number> tidak bisa dipakai sebagai Ref<string>
     const brand = ps.length ? `(_: [${ps.join(", ")}]) => [${ps.join(", ")}]` : "never"
     return [`/** foreign data ${module}.${name}: opaque */`, `export interface ${name}${ps.length ? `<${ps.join(", ")}>` : ""} { readonly "~ps-foreign/${module}.${name}": ${brand} }`]
   }
   if (d.kind === "synonym") {
-    if (d.body.k === "row") return [`// row synonym ${name}: diekspansi di tempat pemakaian`]
+    if (d.body.k === "row") return [`// row synonym ${name}: expanded at each use site`]
     return [`export type ${name}${gen(d.params)} = ${toTS(d.body, newCtx(d.module, module, d.params))}`]
   }
   const ctors = constructorsOf(module, name)
@@ -419,14 +373,13 @@ function emitType(module: string, name: string): string[] {
     const rename = new Map(c.resArgs.map((r, i) => [r.k === "var" ? r.name : `_${i}`, d.params[i]]))
     const ctx = newCtx(module, module, d.params)
     const inner = toTS(substitute(c.args[0], new Map([...rename].map(([k, v]) => [k, { k: "var", name: v } as Ty]))), ctx)
-    return [`/** newtype (dihapus di runtime) */`, `export type ${name}${gen(d.params)} = ${inner}`]
+    return [`/** newtype (erased at runtime) */`, `export type ${name}${gen(d.params)} = ${inner}`]
   }
   if (ctors.length === 0) {
     const ps = d.params.map(tsVar)
     const brand = ps.length ? `(_: [${ps.join(", ")}]) => [${ps.join(", ")}]` : "never"
-    return [`/** ${d.kind} ${name}: constructor tidak diekspor (tipe abstrak) */`, `export interface ${name}${gen(d.params)} { readonly "~ps-abstract/${module}.${name}": ${brand} }`]
+    return [`/** ${d.kind} ${name}: constructors not exported (abstract type) */`, `export interface ${name}${gen(d.params)} { readonly "~ps-abstract/${module}.${name}": ${brand} }`]
   }
-  // ADT Iris: nullary -> "Nama", n-ary -> { tag: "Nama", _1, ..., _n }
   const variants = ctors.map((c) => {
     if (c.args.length === 0) return JSON.stringify(c.name)
     const s = new Map(c.resArgs.map((r, i) => [r.k === "var" ? r.name : `_${i}`, { k: "var", name: d.params[i] } as Ty]))
@@ -434,20 +387,20 @@ function emitType(module: string, name: string): string[] {
     const fs = c.args.map((arg, i) => `readonly _${i + 1}: ${toTS(substitute(arg, s), ctx)}`)
     return `{ readonly tag: ${JSON.stringify(c.name)}; ${fs.join("; ")} }`
   })
-  return [`/** data ${name} (representasi Iris) */`, `export type ${name}${gen(d.params)} =\n  | ${variants.join("\n  | ")}`]
+  return [`/** data ${name} (Iris representation) */`, `export type ${name}${gen(d.params)} =\n  | ${variants.join("\n  | ")}`]
 }
 
 const HELPERS = [
-  `/** Identitas service = key string \`Context.Service\` (= label row di PureScript). */`,
+  `/** Service identity: the \`Context.Service\` string key, equal to the PureScript row label. */`,
   `export interface ServiceId<L> { readonly "~ps-effect/service": L }`,
-  `/** Error bertipe: label row = nilai \`_tag\` di runtime. */`,
+  `/** Typed error: the PureScript row label is the runtime \`_tag\` value. */`,
   `export type Tagged<T, F> = { readonly _tag: T } & F`,
 ]
 
 function header(module: string, partial: boolean) {
   return [
-    `// Dibuat otomatis oleh ps-effect-dts dari \`iris watch query\`. Jangan diedit.`,
-    ...(partial ? [`// Parsial: hanya tipe dari modul ini yang dirujuk modul proyek.`] : []),
+    `// Generated by ps-effect-dts from \`iris watch query\`. Do not edit.`,
+    ...(partial ? [`// Partial: only the types of this module that project modules reference.`] : []),
     `import type { Context as $Context, Effect as $Effect, Layer as $Layer, Option as $Option, Schedule as $Schedule, Schema as $Schema } from "effect"`,
     "",
     ...(module === BINDING ? HELPERS : []),
@@ -457,7 +410,6 @@ function header(module: string, partial: boolean) {
 function emitUserModule(module: string): string {
   const lines = header(module, false)
   const exps = exportsOf(module)
-  // tipe yang diekspor: signature-nya berupa kind (`Shape :: Type`, `Box :: Type -> Type`)
   for (const e of exps) if (/^[A-Z]/.test(e.name) && isKind(e.type)) lines.push(...emitType(module, e.name))
   for (const e of exps) {
     if (isKind(e.type) && /^[A-Z]/.test(e.name)) continue
@@ -466,7 +418,7 @@ function emitUserModule(module: string): string {
       lines.push(`export declare const ${e.name}: ${toTS(parseType(e.type), newCtx(module, module))}`)
     } catch (err) {
       warnings.add(`${module}.${e.name}: ${(err as Error).message.slice(0, 100)}`)
-      lines.push(`export declare const ${e.name}: unknown // gagal di-parse`)
+      lines.push(`export declare const ${e.name}: unknown // unparsed signature`)
     }
   }
   return lines.join("\n") + "\n"
@@ -482,9 +434,6 @@ function isKindTy(t: Ty): boolean {
   const h = headName(t)
   return h === "Type" || h === "Row" || h === "Symbol" || h === "Constraint"
 }
-
-// ---------------------------------------------------------------------------
-// Main
 
 const stop = await ensureWatcher()
 try {
@@ -505,7 +454,6 @@ try {
     writeFileSync(join(outDir, m, "index.d.ts"), emitUserModule(m))
     console.log(`✓ ${m}/index.d.ts`)
   }
-  // modul library yang tipenya dirujuk: emit parsial (tipe saja) sampai titik tetap
   const done = new Set<string>()
   for (let changed = true; changed; ) {
     changed = false
@@ -521,7 +469,7 @@ try {
     }
   }
   const libs = [...needed.keys()].filter((m) => !userModules.includes(m))
-  if (libs.length) console.log(`✓ parsial (tipe yang dirujuk): ${libs.map((m) => `${m}/index.d.ts`).join(", ")}`)
+  if (libs.length) console.log(`✓ partial (referenced types): ${libs.map((m) => `${m}/index.d.ts`).join(", ")}`)
   for (const w of warnings) console.log(`  ! ${w}`)
 } finally {
   stop?.()

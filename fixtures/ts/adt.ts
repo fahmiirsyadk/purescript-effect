@@ -1,44 +1,41 @@
-// ADT PureScript sebagai discriminated union di TS (runtime Iris, tipe dari gen/dts-iris.ts).
 import { area, lookupAge, Rect, sample, shapes, sumTree, swap, Pair, cursor, type Shape, type Tree } from "../../output/Adt/index.js"
 import { favorite } from "../../output/Edge/index.js"
 import type { Maybe } from "../../output/Data.Maybe/index.js"
 import type { Ref } from "../../output/Effect.Ref/index.js"
 
-const assert = (ok: boolean, msg: string) => { if (!ok) throw new Error("GAGAL: " + msg); console.log("✓", msg) }
+const assert = (ok: boolean, msg: string) => { if (!ok) throw new Error("FAILED: " + msg); console.log("✓", msg) }
 
-// exhaustive switch: kalau PureScript menambah constructor, tsc menolak fungsi ini
 function describe(s: Shape): string {
-  if (s === "Empty") return "kosong"
+  if (s === "Empty") return "empty"
   switch (s.tag) {
-    case "Circle": return `lingkaran r=${s._1}`
-    case "Rect": return `persegi ${s._1}x${s._2}`
+    case "Circle": return `circle r=${s._1}`
+    case "Rect": return `rect ${s._1}x${s._2}`
     default: { const never: never = s; return never }
   }
 }
-assert(shapes.map(describe).join(", ") === "lingkaran r=1, persegi 2x3, kosong", "switch exhaustive atas nilai dari PureScript")
+assert(shapes.map(describe).join(", ") === "circle r=1, rect 2x3, empty", "exhaustive switch over values built in PureScript")
 
-// nilai ADT dibangun di TS lalu dikirim ke PureScript
-assert(area({ tag: "Rect", _1: 2, _2: 5 }) === 10, "literal TS { tag, _1, _2 } diterima fungsi PureScript")
-assert(area(Rect(3)(4)) === 12, "constructor curried dari PureScript")
+assert(area({ tag: "Rect", _1: 2, _2: 5 }) === 10, "a TypeScript literal { tag, _1, _2 } is accepted by a PureScript function")
+assert(area(Rect(3)(4)) === 12, "curried constructor exported from PureScript")
 const t: Tree<number> = { tag: "Node", _1: "Leaf", _2: 40, _3: { tag: "Node", _1: "Leaf", _2: 2, _3: "Leaf" } }
-assert(sumTree(t) === 42 && sumTree(sample) === 3, "ADT rekursif Tree<A> dua arah")
+assert(sumTree(t) === 42 && sumTree(sample) === 3, "recursive ADT Tree<A> in both directions")
 
 const age = (m: Maybe<number>) => (m === "Nothing" ? "-" : String(m._1))
-assert(age(lookupAge("ani")) === "30" && age(lookupAge("x")) === "-", "Maybe dari library sebagai union")
-const p = swap(Pair(1)("satu"))
-assert(p._1 === "satu" && p._2 === 1, "generic ADT Pair<A,B> + swap")
-assert(cursor({ "next-cursor": "abc", total: 1 }) === "abc", "label tanpa kutip di Iris -> properti dikutip di TS")
+assert(age(lookupAge("ani")) === "30" && age(lookupAge("x")) === "-", "library Maybe as a union")
+const p = swap(Pair(1)("one"))
+assert(p._1 === "one" && p._2 === 1, "generic ADT Pair<A, B> with swap")
+assert(cursor({ "next-cursor": "abc", total: 1 }) === "abc", "an unquoted Iris label becomes a quoted TypeScript property")
 const c: "Red" | "Green" = favorite
-assert(c === "Green", "ADT nullary = string literal")
+assert(c === "Green", "a nullary ADT is a string literal")
 
 export function typeProofs(r: Ref<number>) {
-  // @ts-expect-error  tag tidak ada di Shape
+  // @ts-expect-error
   area({ tag: "Square", _1: 1 })
-  // @ts-expect-error  Rect butuh _2
+  // @ts-expect-error
   area({ tag: "Rect", _1: 1 })
-  // @ts-expect-error  Ref invariant: Ref<number> bukan Ref<string>
+  // @ts-expect-error
   const s: Ref<string> = r
-  // @ts-expect-error  Color hanya "Red" | "Green"
+  // @ts-expect-error
   const bad: typeof favorite = "Blue"
   return [s, bad]
 }

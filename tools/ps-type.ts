@@ -1,14 +1,6 @@
-// Parser tipe PureScript kecil untuk signature yang dicetak `iris watch query`
-// dan untuk isi deklarasi `type`/`newtype` di source.
-//
-// Yang didukung: forall (termasuk `@a` dan binder ber-kind), kind application (`Cons @Type`), constraint `C a =>` dan
-// `(C a, D b) =>`, fungsi `->`, aplikasi tipe, record `{ l :: T | r }`, row `( l :: T | r )`,
-// tipe ber-kind `(e :: Row Type)`, string tipe-level, label tanpa kutip (`next-cursor`),
-// nama qualified (`Row.Cons`), dan notasi unicode (∀ → ⇒ ∷).
-
 export type Ty =
   | { k: "var"; name: string }
-  | { k: "con"; name: string } // nama mentah (belum di-resolve), boleh qualified
+  | { k: "con"; name: string }
   | { k: "app"; head: Ty; args: Ty[] }
   | { k: "fn"; arg: Ty; res: Ty }
   | { k: "forall"; vars: string[]; body: Ty }
@@ -53,7 +45,6 @@ function lex(src: string): Tok[] {
       for (;;) {
         while (j < s.length && (/[A-Za-z0-9_']/.test(s[j]) || (s[j] === "-" && s[j + 1] !== ">" && /[A-Za-z0-9]/.test(s[j + 1] ?? ""))))
           j++
-        // `Row.Cons`, `Data.Maybe.Maybe`: segmen kapital diikuti titik + huruf
         const seg = s.slice(i, j).split(".").pop()!
         if (s[j] === "." && /^[A-Z]/.test(seg) && /[A-Za-z]/.test(s[j + 1] ?? "")) { j++; continue }
         break
@@ -61,7 +52,7 @@ function lex(src: string): Tok[] {
       const v = s.slice(i, j)
       out.push({ t: v === "forall" ? "forall" : "word", v }); i = j; continue
     }
-    throw new Error(`karakter tak dikenal ${JSON.stringify(c)} di: ${src.slice(0, 120)}`)
+    throw new Error(`unexpected character ${JSON.stringify(c)} in: ${src.slice(0, 120)}`)
   }
   return out
 }
@@ -77,7 +68,7 @@ export function parseType(src: string, scope: Iterable<string> = []): Ty {
   const at = (t: string, o = 0) => peek(o)?.t === t
   const eat = (t: string) => {
     const tok = toks[p]
-    if (!tok || tok.t !== t) throw new Error(`mengharapkan '${t}', dapat '${tok?.v ?? "EOF"}' di: ${src.slice(0, 160)}`)
+    if (!tok || tok.t !== t) throw new Error(`expected '${t}', found '${tok?.v ?? "EOF"}' in: ${src.slice(0, 160)}`)
     p++
     return tok
   }
@@ -92,7 +83,7 @@ export function parseType(src: string, scope: Iterable<string> = []): Ty {
           if (at("@")) p++
           vars.push(eat("word").v)
           eat("::")
-          type() // kind, diabaikan
+          type()
           eat(")")
         } else {
           if (at("@")) p++
@@ -129,7 +120,7 @@ export function parseType(src: string, scope: Iterable<string> = []): Ty {
     const head = atom()
     const args: Ty[] = []
     for (;;) {
-      if (at("@")) { p++; atom(); continue } // kind application `Cons @Type`: diabaikan
+      if (at("@")) { p++; atom(); continue }
       if (!startsAtom()) break
       args.push(atom())
     }
@@ -139,7 +130,7 @@ export function parseType(src: string, scope: Iterable<string> = []): Ty {
   function label(): string {
     const t = peek()
     if (t.t === "word" || t.t === "str") { p++; return t.v }
-    throw new Error(`label tidak valid '${t.v}' di: ${src.slice(0, 160)}`)
+    throw new Error(`invalid label '${t.v}' in: ${src.slice(0, 160)}`)
   }
 
   function row(close: string): Row {
@@ -158,7 +149,7 @@ export function parseType(src: string, scope: Iterable<string> = []): Ty {
 
   function atom(): Ty {
     const t = peek()
-    if (!t) throw new Error(`akhir input tak terduga: ${src.slice(0, 160)}`)
+    if (!t) throw new Error(`unexpected end of input: ${src.slice(0, 160)}`)
     if (t.t === "str") { p++; return { k: "str", value: t.v } }
     if (t.t === "int") { p++; return { k: "int", value: Number(t.v) } }
     if (t.t === "word") {
@@ -168,14 +159,13 @@ export function parseType(src: string, scope: Iterable<string> = []): Ty {
     }
     if (t.t === "{") { p++; return { k: "record", row: row("}") } }
     if (t.t === "(") {
-      // `()` row kosong, `( | r )`, `( l :: T, ... )` row, `(e :: K)` ber-kind, `(T)`, `(C a, D b)`
       if (at(")", 1)) { p += 2; return { k: "row", row: { fields: [] } } }
       if (at("|", 1)) { p++; return { k: "row", row: row(")") } }
       const isLabel = (peek(1).t === "word" || peek(1).t === "str") && at("::", 2)
       if (isLabel && !(peek(1).t === "word" && isBound(peek(1).v))) { p++; return { k: "row", row: row(")") } }
       p++
       const inner = type()
-      if (at("::")) { p++; type(); eat(")"); return inner } // tipe ber-kind
+      if (at("::")) { p++; type(); eat(")"); return inner }
       if (at(",")) {
         const items = [inner]
         while (at(",")) { p++; items.push(type()) }
@@ -185,15 +175,14 @@ export function parseType(src: string, scope: Iterable<string> = []): Ty {
       eat(")")
       return inner
     }
-    throw new Error(`token tak terduga '${t.v}' di: ${src.slice(0, 160)}`)
+    throw new Error(`unexpected token '${t.v}' in: ${src.slice(0, 160)}`)
   }
 
   const result = type()
-  if (p !== toks.length) throw new Error(`sisa input '${toks.slice(p).map((x) => x.v).join(" ")}' di: ${src.slice(0, 160)}`)
+  if (p !== toks.length) throw new Error(`trailing input '${toks.slice(p).map((x) => x.v).join(" ")}' in: ${src.slice(0, 160)}`)
   return result
 }
 
-/** Pecah `nama :: tipe` hasil `iris watch query`. */
 export function splitSignature(sig: string): { name: string; type: string } {
   const i = sig.indexOf("::")
   return { name: sig.slice(0, i).trim(), type: sig.slice(i + 2).trim() }

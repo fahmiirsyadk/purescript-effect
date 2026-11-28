@@ -1,5 +1,3 @@
--- | `Option` dari Effect-TS, nilai Effect yang asli di runtime: `{ _tag: "Some", value }` / `{ _tag: "None" }`.
--- | Logika di PureScript tetap memakai `Maybe`; konversi hanya di batas ke TypeScript.
 module EffectTS.Option
   ( Option
   , some

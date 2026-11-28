@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Pipeline penuh dengan Iris: build fixture -> .d.ts dari `iris watch query` -> cek kontrak FFI
-# -> tsc atas .d.ts hasil generator dan pemakai TS -> uji runtime.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$PWD/node_modules/.bin:$PATH"

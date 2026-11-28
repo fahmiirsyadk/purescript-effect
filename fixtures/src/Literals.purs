@@ -1,4 +1,3 @@
--- Literal union: label, Eq, dan eliminator.
 module Literals where
 
 import Prelude

@@ -1,4 +1,3 @@
--- Kasus ADT untuk generator .d.ts (Iris: ADT -> discriminated union)
 module Adt where
 
 import Prelude
@@ -43,6 +42,5 @@ lookupAge name = if name == "ani" then Just 30 else Nothing
 cursor :: { "next-cursor" :: String, total :: Int } -> String
 cursor r = r."next-cursor"
 
--- tipe foreign dari library (qualified import)
 newCounter :: Ref.Ref Int -> Ref.Ref Int
 newCounter r = r

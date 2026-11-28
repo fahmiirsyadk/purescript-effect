@@ -1,11 +1,3 @@
--- | Tagged union bergaya Effect: di runtime `{ _tag: "<label>", ...fields }`,
--- | sama dengan bentuk `Schema.TaggedStruct` dan `Data.TaggedEnum` / `UiSchema.TaggedEnum`.
--- |
--- | ```purescript
--- | type Command = TaggedUnion ( "AdjustBy" :: { delta :: Int }, "SelectAt" :: { percent :: Int } )
--- | adjustBy :: Int -> Command
--- | adjustBy delta = tagged @"AdjustBy" { delta }
--- | ```
 module EffectTS.TaggedUnion
   ( TaggedUnion
   , tagged
@@ -33,20 +25,6 @@ foreign import onImpl :: forall fields rest r a. String -> (Record fields -> a) 
 
 foreign import caseImpl :: forall a. TaggedUnion () -> a
 
--- | Eliminator bertipe untuk satu varian, pasangan `tagged`. Bila `_tag` nilai sama dengan
--- | `tag`, `handler` menerima objeknya (record field; properti `_tag` ikut ada di runtime
--- | tapi tidak terlihat di tipe). Bila tidak, nilai diteruskan ke `rest`, yang menangani
--- | varian sisanya. Rangkai dari `case_`; compiler memeriksa semua varian tertangani:
--- |
--- | ```purescript
--- | describe :: Command -> String
--- | describe = case_
--- |   # on @"AdjustBy" (\{ delta } -> "adjust " <> show delta)
--- |   # on @"SelectAt" (\{ percent } -> "select " <> show percent)
--- | ```
--- |
--- | Varian tanpa field memakai `{}` sebagai recordnya. Bentuk runtime tidak diubah,
--- | jadi juga cocok untuk nilai `TaggedEnum` dari TypeScript.
 on
   :: forall @tag fields rest r a
    . IsSymbol tag
@@ -57,7 +35,5 @@ on
   -> a
 on = onImpl (reflectSymbol (Proxy :: Proxy tag))
 
--- | Dasar rantai `on`: tidak ada varian tersisa, jadi tidak pernah tercapai bila tipe
--- | nilai cocok (dilempar sebagai pengaman bila data dari luar membawa `_tag` asing).
 case_ :: forall a. TaggedUnion () -> a
 case_ = caseImpl

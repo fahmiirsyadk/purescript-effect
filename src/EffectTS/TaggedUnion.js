@@ -4,5 +4,5 @@ export const onImpl = (tag) => (handler) => (rest) => (value) =>
   value._tag === tag ? handler(value) : rest(value);
 
 export const caseImpl = (value) => {
-  throw new Error("TaggedUnion.case_: _tag tidak dikenal: " + String(value._tag));
+  throw new Error("TaggedUnion.case_: unknown _tag: " + String(value._tag));
 };
