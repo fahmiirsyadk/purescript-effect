@@ -5,6 +5,7 @@ module Decode
   , readPoint
   , describePoint
   , nonEmpty
+  , shouter
   ) where
 
 import Prelude
@@ -35,3 +36,6 @@ describePoint text =
 
 nonEmpty :: String -> Nullable String
 nonEmpty text = if text == "" then null else notNull text
+
+shouter :: Boolean -> Nullable (String -> String)
+shouter enabled = if enabled then notNull (\text -> text <> "!") else null

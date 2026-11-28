@@ -1,5 +1,5 @@
 import { Effect, Exit } from "effect"
-import { describePoint, nonEmpty, readPoint } from "../../output/Decode/index.js"
+import { describePoint, nonEmpty, readPoint, shouter } from "../../output/Decode/index.js"
 
 const assert = (ok: boolean, msg: string) => { if (!ok) throw new Error("FAILED: " + msg); console.log("✓", msg) }
 
@@ -17,3 +17,6 @@ assert((await Effect.runPromise(describePoint("{"))) === "failed: ParseFailed", 
 
 const empty: string | null = nonEmpty("")
 assert(empty === null && nonEmpty("a") === "a", "Nullable becomes A | null")
+
+const shout: ((text: string) => string) | null = shouter(true)
+assert(shout !== null && shout("a") === "a!" && shouter(false) === null, "Nullable of a function keeps the function type")

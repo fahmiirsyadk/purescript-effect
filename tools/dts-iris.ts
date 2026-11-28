@@ -319,7 +319,10 @@ function toTS(t: Ty, ctx: Ctx): string {
         case `${BINDING}.Option.Option`: return `$Option.Option<${a(0)}>`
         case `${BINDING}.Schema.Schema`: return `$Schema.Codec<${a(0)}, unknown>`
         case "Foreign.Foreign": return "unknown"
-        case "Data.Nullable.Nullable": return `${a(0)} | null`
+        case "Data.Nullable.Nullable": {
+          const t = a(0)
+          return t.includes("=>") ? `(${t}) | null` : `${t} | null`
+        }
         case "Data.Array.NonEmpty.Internal.NonEmptyArray": {
           const t = a(0)
           return `readonly [${t}, ...${/^[\w.]+$/.test(t) ? `${t}[]` : `Array<${t}>`}]`
