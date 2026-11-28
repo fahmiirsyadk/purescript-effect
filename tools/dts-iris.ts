@@ -292,6 +292,7 @@ function toTS(t: Ty, ctx: Ctx): string {
         case "Prim.String": case "Prim.Char": return "string"
         case "Prim.Boolean": return "boolean"
         case "Data.Unit.Unit": return "void"
+        case "Data.Void.Void": return "never"
         case "Prim.Array": return `ReadonlyArray<${a(0)}>`
         case "Prim.Function": return `(arg: ${a(0)}) => ${a(1)}`
         case "Prim.Record": return toTS({ k: "record", row: args[0]?.k === "row" ? args[0].row : { fields: [], tail: args[0] } }, ctx)

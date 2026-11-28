@@ -14,11 +14,13 @@ module Resources
   , syncValue
   , joinWords
   , (<+>)
+  , neverEmits
   ) where
 
 import Prelude
 
 import Data.Maybe (Maybe)
+import Data.Void (Void)
 import Effect (Effect)
 import Effect.Class (liftEffect)
 import Effect.Ref (Ref)
@@ -93,3 +95,6 @@ joinWords :: String -> String -> String
 joinWords left right = left <> " " <> right
 
 infixr 5 joinWords as <+>
+
+neverEmits :: Stream () () Void
+neverEmits = Stream.callback \_ -> pure unit

@@ -1,9 +1,10 @@
-import { Effect, Option } from "effect"
+import { Effect, Option, type Stream } from "effect"
 import {
   childScopes,
   countedForever,
   firstOf,
   joinWords,
+  neverEmits,
   lifecycle,
   newEvents,
   numbers,
@@ -54,3 +55,6 @@ assert((await Effect.runPromise(recoveredTag(tapEvents))) === "recovered Broken"
 assert(syncValue() === 42, "runSync runs an Eff synchronously")
 
 assert(joinWords("left")("right") === "left right", "an exported operator leaves its function in the declarations")
+
+const silent: Stream.Stream<never> = neverEmits
+assert(silent !== undefined, "Void is declared as never")

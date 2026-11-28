@@ -174,11 +174,13 @@ withSocket url = acquireRelease (open url) close
 | `TaggedUnion ( "A" :: F, "B" :: G )` | `Tagged<"A", F> \| Tagged<"B", G>` |
 | `Schema a` | `Schema.Decoder<A>` |
 | `Foreign` | `unknown` |
+| `Unit`, `Void` | `void`, `never` |
 | `Nullable a` | `A \| null` |
 | `NonEmptyArray a` | `readonly [A, ...A[]]` |
 | `Array a` | `ReadonlyArray<A>` |
 | `{ a :: T }` | `{ readonly a: T }` |
 | `a -> b -> c` | `(arg: A) => (arg: B) => C` |
+| an operator alias such as `(<+>)` | omitted; the function it names is declared |
 | `Fn2 a b c` | `(arg0: A, arg1: B) => C` |
 | `Effect a` | `() => A` |
 | `newtype N = N T` | `T` |
