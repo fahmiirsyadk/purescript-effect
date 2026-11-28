@@ -1,0 +1,30 @@
+{
+  "name": "purescript-effect",
+  "version": "0.1.0",
+  "description": "PureScript bindings to Effect (effect v4) for the Iris compiler, with a .d.ts generator and an FFI contract checker",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "ps-effect-dts": "./dist/dts-iris.js",
+    "ps-effect-check-ffi": "./dist/check-ffi.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "spago.yaml"
+  ],
+  "scripts": {
+    "prepare": "tsc -p tsconfig.tools.json",
+    "build": "iris build -p effect-ts-fixtures -q --color never && node tools/dts-iris.ts output",
+    "test": "./scripts/test.sh"
+  },
+  "peerDependencies": {
+    "effect": "^4.1.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.4.0",
+    "effect": "4.1.7",
+    "spago": "1.0.5",
+    "typescript": "^7.0.2"
+  }
+}

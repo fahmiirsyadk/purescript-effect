@@ -1,0 +1,11 @@
+package:
+  name: effect-ts
+  description: PureScript bindings to Effect (effect v4), compiled with Iris
+  dependencies:
+    - effect
+    - prelude
+    - maybe
+workspace:
+  packageSet:
+    registry: 82.0.1
+  extraPackages: {}

@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": false,
+    "types": ["node"]
+  },
+  "include": ["tools/**/*.ts", "fixtures/ts/**/*.ts", "output/*/index.d.ts"]
+}

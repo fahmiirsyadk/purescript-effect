@@ -1,0 +1,11 @@
+package:
+  name: effect-ts-fixtures
+  dependencies:
+    - arrays
+    - console
+    - effect
+    - effect-ts
+    - foldable-traversable
+    - maybe
+    - prelude
+    - refs
