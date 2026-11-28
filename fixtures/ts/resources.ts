@@ -8,6 +8,7 @@ import {
   lifecycle,
   newEvents,
   numbers,
+  ticks,
   readEvents,
   recoveredTag,
   runnerOutcome,
@@ -48,6 +49,7 @@ await Effect.runPromise(runnerOutcome(runnerEvents))
 assert(same(readEvents(runnerEvents)(), ["first", "second"]), "fiberRunner interrupts the previous fiber")
 
 assert(same(await Effect.runPromise(numbers), [1, 2, 3]), "Stream.callback emits into the stream")
+assert(same(await Effect.runPromise(ticks), ["tick", "tick"]), "Stream.tick, drop and map compose")
 
 const tapEvents = newEvents()
 assert((await Effect.runPromise(recoveredTag(tapEvents))) === "recovered Broken" && same(readEvents(tapEvents)(), ["saw Broken"]), "tapError observes the tag before catchAll")

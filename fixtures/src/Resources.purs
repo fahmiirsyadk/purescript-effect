@@ -10,6 +10,7 @@ module Resources
   , childScopes
   , runnerOutcome
   , numbers
+  , ticks
   , recoveredTag
   , syncValue
   , joinWords
@@ -81,6 +82,9 @@ numbers = Stream.runCollect (Stream.take 3 source)
   where
   source :: Stream () () Int
   source = Stream.callback \emit -> liftEffect (emit 1 *> emit 2 *> emit 3)
+
+ticks :: Eff () () (Array String)
+ticks = Stream.runCollect (Stream.take 2 (map (\_ -> "tick") (Stream.drop 1 (Stream.tick 5.0))))
 
 recoveredTag :: Events -> Eff () () String
 recoveredTag events =
