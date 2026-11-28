@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schedule } from "effect";
+import { Context, Effect, Layer, Option, Schedule } from "effect";
 
 export const succeed = (a) => Effect.succeed(a);
 export const mapImpl = (f) => (fa) => Effect.map(fa, f);
@@ -44,3 +44,17 @@ export const runMain = (eff) => () => {
     process.exitCode = 1;
   });
 };
+
+export const callback = (register) =>
+  Effect.callback((resume) => {
+    const cleanup = register((a) => () => resume(Effect.succeed(a)))();
+    return Effect.sync(cleanup);
+  });
+export const never = Effect.never;
+export const forever = (fa) => Effect.forever()(fa);
+export const optionalImpl = (just) => (nothing) => (fa) =>
+  Effect.map(Effect.option(fa), (o) => (Option.isSome(o) ? just(o.value) : nothing));
+export const timeoutOptionImpl = (just) => (nothing) => (ms) => (fa) =>
+  Effect.map(Effect.timeoutOption(fa, `${ms} millis`), (o) => (Option.isSome(o) ? just(o.value) : nothing));
+export const tapErrorImpl = (f) => (fa) => Effect.tapError(fa, (err) => f(err?._tag ?? String(err)));
+export const runSync = (fa) => () => Effect.runSync(fa);

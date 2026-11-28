@@ -78,18 +78,20 @@ runMain :: Eff () () Unit -> Effect Unit
 
 | Group | Functions |
 |---|---|
-| Construction | `succeed`, `fail`, `die`, `log`, `sleep` |
-| Error handling | `catchTag`, `catchAll`, `orDie` |
+| Construction | `succeed`, `fail`, `die`, `log`, `sleep`, `callback`, `never` |
+| Error handling | `catchTag`, `catchAll`, `tapError`, `optional`, `orDie` |
 | Services | `Key`, `key`, `service`, `Layer`, `layerSucceed`, `provide` |
-| Scheduling | `Schedule`, `exponential`, `spaced`, `retry` |
+| Scheduling | `Schedule`, `exponential`, `spaced`, `retry`, `forever`, `timeoutOption` |
 | Concurrency | `forEachPar` |
 | Interoperation | `Promise`, `tryPromise`, `trySync` |
-| Execution | `runMain` |
+| Execution | `runMain`, `runSync` |
 
 - `tryPromise @tag` lifts a JavaScript promise, and `trySync @tag` lifts a synchronous effect that may throw, such as storage access or JSON parsing. Both turn a rejection or an exception into the typed error `tag`, built from the error message.
 - `sleep` uses `Effect.sleep`, so it respects `TestClock` in tests.
 - `forEachPar` runs its computations as concurrent fibers, with the semantics of `Effect.forEach` with `concurrency: "unbounded"`.
 - `orDie` turns every typed error into a defect, which leaves the error row empty.
+- `callback` registers a JavaScript callback and resumes with the first value it delivers. The registration returns a cleanup action, which runs when the computation is interrupted.
+- `optional` and `timeoutOption` return `Maybe`, so PureScript code handles absence and expiry without an intermediate `Option`.
 
 ### 3.2 `EffectTS.Option`
 
@@ -136,6 +138,27 @@ loadProfile :: Foreign -> Eff ( "SchemaError" :: { message :: String } ) () { fo
 loadProfile = decodeUnknown profileSchema
 ```
 
+### 3.6 `EffectTS.Scope`
+
+A computation that acquires resources carries the label `"Scope"` in its requirement row. `scoped` supplies a fresh scope and removes the label again, so the compiler verifies that every acquisition is released.
+
+```purescript
+withSocket :: forall e r. String -> Eff e (Scoped r) Socket
+withSocket url = acquireRelease (open url) close
+```
+
+| Function | Purpose |
+|---|---|
+| `acquireRelease`, `addFinalizer` | register a release action on the current scope |
+| `scoped` | run a computation in a fresh scope that closes when it completes |
+| `forkScoped` | start a fiber whose lifetime is bound to the current scope |
+| `forkScope`, `provideScope`, `closeScope` | create a child scope, run work inside it, and close it on demand |
+| `fiberRunner` | obtain a runner that starts each computation as a new fiber and interrupts the previous one |
+
+### 3.7 `EffectTS.Stream`
+
+`Stream err req a` is an Effect `Stream`. `callback` builds a stream from a JavaScript event source: the registration emits values through the supplied function and adds its cleanup to the stream's scope. `take` bounds a stream, and `runCollect` gathers its elements into an `Array`.
+
 ## 4. Declaration generation
 
 `ps-effect-dts` writes an `index.d.ts` next to each `index.js` that Iris emits for a workspace module. It obtains export signatures from `iris watch query`, reads type synonyms and newtypes from the module source, and resolves each type name through the module's imports. A library module referenced by a project module receives a declaration file that contains only the referenced types.
@@ -143,6 +166,8 @@ loadProfile = decodeUnknown profileSchema
 | PureScript | TypeScript |
 |---|---|
 | `Eff ("A" :: F \| e) ("S" :: Svc \| r) a` | `Effect<A, Tagged<"A", F> \| E, ServiceId<"S"> \| R>` |
+| `Eff e ( "Scope" :: Scope \| r ) a` | `Effect<A, E, Scope.Scope \| R>` |
+| `Stream e r a` | `Stream.Stream<A, E, R>` |
 | `Key "S" Svc`, `Layer "S" Svc` | `Context.Service<ServiceId<"S">, Svc>`, `Layer.Layer<ServiceId<"S">>` |
 | `Option a` | `Option<A>` |
 | `Literal ( a :: Unit, b :: Unit )` | `"a" \| "b"` |

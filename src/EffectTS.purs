@@ -22,11 +22,19 @@ module EffectTS
   , sleep
   , log
   , forEachPar
+  , callback
+  , never
+  , forever
+  , optional
+  , timeoutOption
+  , tapError
+  , runSync
   , runMain
   ) where
 
 import Prelude
 
+import Data.Maybe (Maybe(..))
 import Data.Symbol (class IsSymbol, reflectSymbol)
 import Effect (Effect)
 import Effect.Class (class MonadEffect)
@@ -154,3 +162,26 @@ foreign import log :: forall e r. String -> Eff e r Unit
 foreign import forEachPar :: forall e r a b. Array a -> (a -> Eff e r b) -> Eff e r (Array b)
 
 foreign import runMain :: Eff () () Unit -> Effect Unit
+
+foreign import callback :: forall e r a. ((a -> Effect Unit) -> Effect (Effect Unit)) -> Eff e r a
+
+foreign import never :: forall e r a. Eff e r a
+
+foreign import forever :: forall e r a b. Eff e r a -> Eff e r b
+
+foreign import optionalImpl :: forall e e' r a. (a -> Maybe a) -> Maybe a -> Eff e r a -> Eff e' r (Maybe a)
+
+optional :: forall e e' r a. Eff e r a -> Eff e' r (Maybe a)
+optional = optionalImpl Just Nothing
+
+foreign import timeoutOptionImpl :: forall e r a. (a -> Maybe a) -> Maybe a -> Number -> Eff e r a -> Eff e r (Maybe a)
+
+timeoutOption :: forall e r a. Number -> Eff e r a -> Eff e r (Maybe a)
+timeoutOption = timeoutOptionImpl Just Nothing
+
+foreign import tapErrorImpl :: forall e r a. (String -> Eff () r Unit) -> Eff e r a -> Eff e r a
+
+tapError :: forall e r a. (String -> Eff () r Unit) -> Eff e r a -> Eff e r a
+tapError = tapErrorImpl
+
+foreign import runSync :: forall a. Eff () () a -> Effect a

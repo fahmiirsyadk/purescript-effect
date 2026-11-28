@@ -12,4 +12,5 @@ node fixtures/ts/edge.ts
 node fixtures/ts/literal.ts
 node fixtures/ts/decode.ts
 node fixtures/ts/consumer.ts
+node fixtures/ts/resources.ts
 node -e "import('./output/Main/index.js').then(m=>m.main())"
