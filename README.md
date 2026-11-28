@@ -194,7 +194,7 @@ A foreign data type may also stand for an existing TypeScript type, such as a DO
 }
 ```
 
-A mapped type is declared as an alias of its TypeScript counterpart, so foreign implementations receive the real interface and `ps-effect-check-ffi` verifies them against it.
+A mapped type is declared as an alias of its TypeScript counterpart, qualified with `globalThis` when the two names coincide, so foreign implementations receive the real interface and `ps-effect-check-ffi` verifies them against it.
 
 Curried PureScript functions remain curried in TypeScript, which matches their runtime form. A TypeScript implementation of a two-argument service method is accordingly written as `(a) => (b) => …`.
 

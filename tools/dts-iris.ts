@@ -369,7 +369,10 @@ function emitType(module: string, name: string): string[] {
     if (module === BINDING || module.startsWith(`${BINDING}.`)) return [`// ${name}: foreign data with a dedicated mapping`]
     const ps = Array.from({ length: d.arity }, (_, i) => `T${i}`)
     const mapped = foreignTypes[`${module}.${name}`]
-    if (mapped !== undefined) return [`export type ${name}${ps.length ? `<${ps.join(", ")}>` : ""} = ${mapped}`]
+    if (mapped !== undefined) {
+      const target = mapped === name ? `globalThis.${mapped}` : mapped
+      return [`export type ${name}${ps.length ? `<${ps.join(", ")}>` : ""} = ${target}`]
+    }
     const brand = ps.length ? `(_: [${ps.join(", ")}]) => [${ps.join(", ")}]` : "never"
     return [`/** foreign data ${module}.${name}: opaque */`, `export interface ${name}${ps.length ? `<${ps.join(", ")}>` : ""} { readonly "~ps-foreign/${module}.${name}": ${brand} }`]
   }

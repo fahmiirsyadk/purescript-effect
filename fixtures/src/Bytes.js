@@ -1,1 +1,1 @@
-export { byteLength, fromLength } from "../../fixtures/ts/bytes.ts";
+export { asView, byteLength, fromLength } from "../../fixtures/ts/bytes.ts";

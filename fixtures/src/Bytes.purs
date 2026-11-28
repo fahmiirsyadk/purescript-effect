@@ -1,4 +1,4 @@
-module Bytes (Bytes, fromLength, byteLength, doubled) where
+module Bytes (Bytes, Uint8Array, fromLength, byteLength, doubled, asView) where
 
 import Prelude
 
@@ -10,3 +10,7 @@ foreign import byteLength :: Bytes -> Int
 
 doubled :: Bytes -> Int
 doubled bytes = 2 * byteLength bytes
+
+foreign import data Uint8Array :: Type
+
+foreign import asView :: Bytes -> Uint8Array
