@@ -317,7 +317,7 @@ function toTS(t: Ty, ctx: Ctx): string {
         case `${BINDING}.Promise`: return `globalThis.Promise<${a(0)}>`
         case `${BINDING}.Schedule`: return `$Schedule.Schedule<any>`
         case `${BINDING}.Option.Option`: return `$Option.Option<${a(0)}>`
-        case `${BINDING}.Schema.Schema`: return `$Schema.Decoder<${a(0)}>`
+        case `${BINDING}.Schema.Schema`: return `$Schema.Codec<${a(0)}, unknown>`
         case "Foreign.Foreign": return "unknown"
         case "Data.Nullable.Nullable": return `${a(0)} | null`
         case "Data.Array.NonEmpty.Internal.NonEmptyArray": {
@@ -424,9 +424,9 @@ function header(module: string, partial: boolean) {
 function emitUserModule(module: string): string {
   const lines = header(module, false)
   const exps = exportsOf(module)
-  for (const e of exps) if (/^[A-Z]/.test(e.name) && isKind(e.type)) lines.push(...emitType(module, e.name))
+  for (const e of exps) if (/^[A-Z]/.test(e.name) && isKind(e.type) && !isClassKind(e.type)) lines.push(...emitType(module, e.name))
   for (const e of exps) {
-    if (isKind(e.type) && /^[A-Z]/.test(e.name)) continue
+    if ((isKind(e.type) || isClassKind(e.type)) && /^[A-Z]/.test(e.name)) continue
     if (!/^[A-Za-z_$][\w$]*$/.test(e.name)) continue
     if (e.doc) lines.push(`/** ${e.doc.replace(/\*\//g, "*\\/").replace(/\n/g, "\n * ")} */`)
     try {
@@ -441,6 +441,14 @@ function emitUserModule(module: string): string {
 
 const isKind = (t: string) => {
   try { return isKindTy(parseType(t)) } catch { return false }
+}
+const isClassKind = (t: string) => {
+  try { return resultHead(parseType(t)) === "Constraint" } catch { return false }
+}
+function resultHead(t: Ty): string | null {
+  if (t.k === "fn") return resultHead(t.res)
+  if (t.k === "forall") return resultHead(t.body)
+  return headName(t)
 }
 function isKindTy(t: Ty): boolean {
   if (t.k === "fn") return isKindTy(t.arg) && isKindTy(t.res)

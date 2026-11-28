@@ -5,6 +5,7 @@ package:
     - effect
     - foreign
     - maybe
+    - nullable
     - prelude
 workspace:
   packageSet:
