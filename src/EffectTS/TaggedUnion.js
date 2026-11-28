@@ -6,3 +6,5 @@ export const onImpl = (tag) => (handler) => (rest) => (value) =>
 export const caseImpl = (value) => {
   throw new Error("TaggedUnion.case_: unknown _tag: " + String(value._tag));
 };
+
+export const expandImpl = (value) => value;

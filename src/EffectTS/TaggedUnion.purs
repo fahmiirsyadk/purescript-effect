@@ -3,6 +3,7 @@ module EffectTS.TaggedUnion
   , tagged
   , on
   , case_
+  , expand
   ) where
 
 import Data.Symbol (class IsSymbol, reflectSymbol)
@@ -37,3 +38,8 @@ on = onImpl (reflectSymbol (Proxy :: Proxy tag))
 
 case_ :: forall a. TaggedUnion () -> a
 case_ = caseImpl
+
+foreign import expandImpl :: forall small big. TaggedUnion small -> TaggedUnion big
+
+expand :: forall small rest big. Row.Union small rest big => TaggedUnion small -> TaggedUnion big
+expand = expandImpl
