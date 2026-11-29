@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 export PATH="$PWD/node_modules/.bin:$PATH"
 export IRIS="${IRIS:-iris}"
 "$IRIS" build -p effect-ts-fixtures -q --color never
+"$IRIS" build -p effect-ts-ui -q --color never
 node tools/dts-iris.ts output --types fixtures/foreign-types.json
 node tools/check-ffi.ts output
 tsc -p tsconfig.json

@@ -1,0 +1,8 @@
+package:
+  name: effect-ts-ui
+  description: PureScript bindings to the Effect UI element builders, compiled with Iris
+  dependencies:
+    - effect-ts
+    - nullable
+    - prelude
+    - web-dom

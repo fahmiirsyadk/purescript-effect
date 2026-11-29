@@ -1,4 +1,10 @@
 {
   "Bytes.Bytes": "Uint8Array",
-  "Bytes.Uint8Array": "Uint8Array"
+  "Bytes.Uint8Array": "Uint8Array",
+  "Web.DOM.Internal.Types.Element": "Element",
+  "EffectUI.Html.H": "import(\"@effect/ui/html\").Html.H<T0>",
+  "EffectUI.Html.Builder": "import(\"@effect/ui\").View.ElementBuilder<T0, never, any, any, any>",
+  "EffectUI.Html.Child": "import(\"@effect/ui\").View.Content<T0, never> | string | null",
+  "EffectUI.Html.Mount": "import(\"@effect/ui\").Mount.Issued<T0 | import(\"@effect/ui\").Component.Noop, any, any, never>",
+  "EffectUI.Html.MountDef": "import(\"@effect/ui\").Mount.Factory<{}, T0, any, never>"
 }

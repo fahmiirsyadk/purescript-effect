@@ -173,6 +173,10 @@ withSocket url = acquireRelease (open url) close
 
 `Stream err req a` is an Effect `Stream`. `callback` builds a stream from a JavaScript event source: the registration emits values through the supplied function and adds its cleanup to the stream's scope. `tick` emits on a fixed interval, `take` and `drop` bound a stream, `map` (through the `Functor` instance) transforms its elements, and `runCollect` gathers them into an `Array`.
 
+### 3.8 `EffectUI.Html` (package `effect-ts-ui`)
+
+The `effect-ts-ui` package, in `ui/`, binds the element builders of [Effect UI](https://github.com/Effect-TS/ui). `H m` is the `h` that an Effect UI view receives, and `element tag h` takes the builder for one tag. `Builder m` is that builder. `class_`, `attr`, `attrs`, `style`, `children`, `key`, `id` and `on` call the builder method of the same name, so the order of the calls is the order of the attributes in the rendered HTML. `onPointer` and `onKey` take a handler that returns `Maybe m` and send nothing for `Nothing`. `Child m` is one child: `node` wraps a builder, `text` a string, and `empty` stands for `null`. A mount is defined once at module level with `mountStream name stream`, where `stream` receives the mounted `Web.DOM.Element`, and issued in a view with `issue` (mapped to the view's message with `mapMount`) or `issueSilent` for a stream of `Void`. The package needs `@effect/ui`, an optional peer dependency. A consumer's types file maps the foreign types to Effect UI, for example `"EffectUI.Html.H": "import(\"@effect/ui/html\").Html.H<T0>"`.
+
 ## 4. Declaration generation
 
 `ps-effect-dts` writes an `index.d.ts` next to each `index.js` that Iris emits for a workspace module. It obtains export signatures from `iris watch query`, reads type synonyms and newtypes from the module source, and resolves each type name through the module's imports. A library module referenced by a project module receives a declaration file that contains only the referenced types.
@@ -243,7 +247,13 @@ workspace:
     effect-ts:
       git: https://github.com/fahmiirsyadk/purescript-effect.git
       ref: main
+    effect-ts-ui:
+      git: https://github.com/fahmiirsyadk/purescript-effect.git
+      ref: main
+      subdir: ui
 ```
+
+`effect-ts-ui` is needed only for the Effect UI bindings.
 
 The tools are installed from npm with `effect` as a peer dependency. Iris calls `spago` to resolve packages, so `spago` must also be available, for example as a development dependency.
 

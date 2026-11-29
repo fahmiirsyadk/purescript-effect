@@ -11,7 +11,9 @@
   "files": [
     "dist",
     "src",
-    "spago.yaml"
+    "spago.yaml",
+    "ui/src",
+    "ui/spago.yaml"
   ],
   "scripts": {
     "prepare": "tsc -p tsconfig.tools.json",
@@ -19,12 +21,19 @@
     "test": "./scripts/test.sh"
   },
   "peerDependencies": {
+    "@effect/ui": "*",
     "effect": "^4.1.7"
   },
   "devDependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@d134e34",
     "@types/node": "26.4.0",
     "effect": "4.1.7",
     "spago": "1.0.5",
     "typescript": "^7.0.2"
+  },
+  "peerDependenciesMeta": {
+    "@effect/ui": {
+      "optional": true
+    }
   }
 }
