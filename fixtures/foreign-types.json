@@ -6,5 +6,10 @@
   "EffectUI.Html.Builder": "import(\"@effect/ui\").View.ElementBuilder<T0, never, any, any, any>",
   "EffectUI.Html.Child": "import(\"@effect/ui\").View.Content<T0, never> | string | null",
   "EffectUI.Html.Mount": "import(\"@effect/ui\").Mount.Issued<T0 | import(\"@effect/ui\").Component.Noop, any, any, never>",
-  "EffectUI.Html.MountDef": "import(\"@effect/ui\").Mount.Factory<{}, T0, any, never>"
+  "EffectUI.Html.MountDef": "import(\"@effect/ui\").Mount.Factory<{}, T0, any, never>",
+  "EffectUI.Component.Component": "import(\"@effect/ui\").Component.Component<string, T0, T1, T2, T3, any, import(\"@effect/ui/html\").Html.Elements>",
+  "EffectUI.Component.Command": "import(\"@effect/ui\").Command.Command<T0 | import(\"@effect/ui\").Component.Noop, any>",
+  "EffectUI.Component.CommandDef": "import(\"@effect/ui\").Command.Factory<T0, T1>",
+  "EffectUI.Component.Subscription": "import(\"@effect/ui\").Subscription.Subscription<T0, any>",
+  "EffectUI.Head.HeadEntry": "import(\"@effect/ui\").View.HeadEntry<import(\"@effect/ui/html\").Html.Elements>"
 }
