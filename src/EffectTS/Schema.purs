@@ -10,6 +10,7 @@ module EffectTS.Schema
   , option
   , optionFromNullOr
   , nullOr
+  , suspend
   , class StructFields
   , struct
   , class LiteralLabels
@@ -34,6 +35,8 @@ import Type.Proxy (Proxy(..))
 
 foreign import data Schema :: Type -> Type
 
+type role Schema representational
+
 foreign import decodeUnknown
   :: forall a e r. Schema a -> Foreign -> Eff ( "SchemaError" :: { message :: String } | e ) r a
 
@@ -54,6 +57,8 @@ foreign import option :: forall a. Schema a -> Schema (Option a)
 foreign import optionFromNullOr :: forall a. Schema a -> Schema (Option a)
 
 foreign import nullOr :: forall a. Schema a -> Schema (Nullable a)
+
+foreign import suspend :: forall a. (Unit -> Schema a) -> Schema a
 
 foreign import structImpl :: forall schemas a. Record schemas -> Schema a
 

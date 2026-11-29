@@ -1,6 +1,8 @@
 module Schemas
   ( Shape
   , Card
+  , Tree(..)
+  , treeSchema
   , shapeSchema
   , cardSchema
   , sameCard
@@ -13,9 +15,10 @@ import Data.Unit (Unit)
 import EffectTS (Eff)
 import EffectTS.Literal (Literal)
 import EffectTS.Option (Option)
-import EffectTS.Schema (Schema, array, boolean, decodeUnknown, equivalence, int, literals, nullOr, number, option, optionFromNullOr, string, struct, taggedUnion)
+import EffectTS.Schema (Schema, array, boolean, decodeUnknown, equivalence, int, literals, nullOr, number, option, optionFromNullOr, string, struct, suspend, taggedUnion)
 import EffectTS.TaggedUnion (TaggedUnion, expand, tagged)
 import Foreign (Foreign)
+import Safe.Coerce (coerce)
 
 type Shape = TaggedUnion
   ( "Circle" :: { radius :: Number }
@@ -33,6 +36,21 @@ type Card =
   , owner :: Nullable String
   , shape :: Shape
   }
+
+newtype Tree = Tree
+  ( TaggedUnion
+      ( "Leaf" :: { value :: Int }
+      , "Branch" :: { children :: Array Tree }
+      )
+  )
+
+treeSchema :: Schema Tree
+treeSchema = coerce
+  ( taggedUnion
+      { "Leaf": { value: int }
+      , "Branch": { children: array (suspend \_ -> treeSchema) }
+      }
+  )
 
 shapeSchema :: Schema Shape
 shapeSchema = taggedUnion { "Circle": { radius: number }, "Square": {} }

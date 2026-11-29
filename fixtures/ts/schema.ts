@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from "effect"
-import { cardSchema, readCard, sameCard, shapeSchema, unitCircle } from "../../output/Schemas/index.js"
+import { cardSchema, readCard, sameCard, shapeSchema, treeSchema, unitCircle } from "../../output/Schemas/index.js"
 
 const assert = (ok: boolean, msg: string) => { if (!ok) throw new Error("FAILED: " + msg); console.log("✓", msg) }
 
@@ -18,5 +18,9 @@ const failed = await Effect.runPromise(Effect.flip(readCard({ title: 1 })))
 assert(failed._tag === "SchemaError", "a malformed struct fails with SchemaError")
 
 assert(sameCard(card)({ ...card, tags: ["x"] }) && !sameCard(card)({ ...card, count: 3 }), "equivalence compares by value")
+
+const tree = Schema.decodeUnknownSync(treeSchema)({ _tag: "Branch", children: [{ _tag: "Leaf", value: 1 }, { _tag: "Branch", children: [] }] })
+assert(tree._tag === "Branch" && tree.children.length === 2, "suspend decodes a recursive schema")
+assert(!Schema.is(treeSchema)({ _tag: "Branch", children: [{ _tag: "Leaf", value: "x" }] }), "suspend checks the nested cases")
 
 assert(unitCircle._tag === "Circle" && Schema.is(shapeSchema)(unitCircle), "expand widens a union without changing the value")

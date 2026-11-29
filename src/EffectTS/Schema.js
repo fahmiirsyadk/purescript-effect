@@ -43,6 +43,13 @@ export const optionFromNullOr = (value) => Schema.OptionFromNullOr(value);
  */
 export const nullOr = (value) => Schema.NullOr(value);
 
+/**
+ * @template A
+ * @param {(unit: void) => import("effect").Schema.Codec<A, unknown>} schema
+ * @returns {import("effect").Schema.Codec<A, unknown>}
+ */
+export const suspend = (schema) => Schema.suspend(() => schema(undefined));
+
 export const structImpl = (fields) => Schema.Struct(fields);
 
 export const literalsImpl = (labels) => Schema.Literals(labels);
