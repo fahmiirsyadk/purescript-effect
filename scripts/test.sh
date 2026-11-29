@@ -13,6 +13,7 @@ node fixtures/ts/edge.ts
 node fixtures/ts/literal.ts
 node fixtures/ts/decode.ts
 node fixtures/ts/schema.ts
+node fixtures/ts/route.ts
 node fixtures/ts/consumer.ts
 node fixtures/ts/resources.ts
 node fixtures/ts/foreign.ts

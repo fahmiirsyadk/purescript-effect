@@ -5,6 +5,7 @@ package:
     - console
     - effect
     - effect-ts
+    - effect-ts-ui
     - foldable-traversable
     - foreign
     - maybe

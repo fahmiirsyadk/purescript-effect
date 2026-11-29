@@ -52,6 +52,8 @@ function lex(src: string): Tok[] {
       const v = s.slice(i, j)
       out.push({ t: v === "forall" ? "forall" : "word", v }); i = j; continue
     }
+    const label = s.slice(i).match(/^([^\s(){},|"]+)\s*::/)
+    if (label) { out.push({ t: "str", v: label[1] }); i += label[1].length; continue }
     throw new Error(`unexpected character ${JSON.stringify(c)} in: ${src.slice(0, 120)}`)
   }
   return out
